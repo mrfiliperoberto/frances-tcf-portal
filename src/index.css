@@ -130,6 +130,63 @@ a:focus-visible,
   animation: step-unlocked-glow 1600ms ease-out 350ms backwards;
 }
 
+/* Leitura Guiada: página de papel, capitular, destaque da frase e cartão de tradução */
+.paper-page {
+  background-color: #fbf6e9;
+  background-image:
+    radial-gradient(ellipse at 0% 50%, rgb(0 0 0 / 0.07), transparent 18%),
+    radial-gradient(circle at 20% 15%, rgb(120 90 40 / 0.05), transparent 40%),
+    radial-gradient(circle at 80% 85%, rgb(120 90 40 / 0.06), transparent 45%);
+  color: #2a2118;
+  border: 1px solid #e8dcc0;
+  box-shadow: 0 1px 0 #fff inset, 0 24px 48px -28px rgb(60 40 10 / 0.45), -6px 0 0 -2px #efe5cc, -10px 0 0 -4px #e6d9b8;
+}
+.dark .paper-page {
+  background-color: #1d1a15;
+  background-image:
+    radial-gradient(ellipse at 0% 50%, rgb(0 0 0 / 0.35), transparent 18%),
+    radial-gradient(circle at 80% 85%, rgb(200 160 90 / 0.05), transparent 45%);
+  color: #ece3d0;
+  border-color: #3a3326;
+  box-shadow: 0 24px 48px -28px rgb(0 0 0 / 0.8), -6px 0 0 -2px #26221b, -10px 0 0 -4px #201c16;
+}
+.drop-cap {
+  display: flow-root;
+}
+.drop-cap::first-letter {
+  float: left;
+  font-size: 3.6em;
+  line-height: 0.8;
+  padding: 0.08em 0.12em 0 0;
+  font-weight: 700;
+  color: #9a3412;
+}
+.dark .drop-cap::first-letter {
+  color: #f0b46a;
+}
+.reading-sentence--hover {
+  background-color: rgb(180 140 60 / 0.14);
+}
+.reading-sentence--active {
+  background-color: rgb(245 190 70 / 0.38);
+  box-shadow: 0 0 0 2px rgb(245 190 70 / 0.38);
+}
+.dark .reading-sentence--active {
+  background-color: rgb(245 190 70 / 0.22);
+  box-shadow: 0 0 0 2px rgb(245 190 70 / 0.22);
+}
+.translation-card {
+  background: #fffdf7;
+  color: #2a2118;
+  border: 1px solid #e8dcc0;
+  box-shadow: 0 14px 30px -16px rgb(60 40 10 / 0.5);
+}
+.dark .translation-card {
+  background: #2a251d;
+  color: #f3ead8;
+  border-color: #4a4132;
+}
+
 /* Respeita "reduzir movimento" do sistema */
 @media (prefers-reduced-motion: reduce) {
   *,
