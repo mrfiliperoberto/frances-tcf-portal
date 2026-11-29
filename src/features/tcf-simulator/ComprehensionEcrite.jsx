@@ -497,7 +497,7 @@ export function ComprehensionEcrite({
                         type="button"
                         disabled={isSubmitted}
                         onClick={() => setSelectedOption(opt.id)}
-                        className={`w-full text-left p-4 rounded-xl border transition flex items-center justify-between gap-3 ${cardStyle}`}
+                        className={`card-interactive w-full text-left p-4 rounded-xl border transition flex items-center justify-between gap-3 ${cardStyle}`}
                       >
                         <div className="flex items-center gap-3">
                           <span

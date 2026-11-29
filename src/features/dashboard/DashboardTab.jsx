@@ -404,10 +404,10 @@ export function DashboardTab({ onNavigateTab, fallbackStreak = 0 }) {
               <div
                 key={mission.id}
                 onClick={() => onNavigateTab && onNavigateTab(mission.id)}
-                className={`group p-6 rounded-3xl border transition-all cursor-pointer flex items-start justify-between gap-4 ${
+                className={`card-interactive card-press group p-6 rounded-3xl border transition-all cursor-pointer flex items-start justify-between gap-4 ${
                   mission.done
                     ? 'bg-emerald-50/50 dark:bg-emerald-950/15 border-emerald-500/40 shadow-xs'
-                    : 'bg-white dark:bg-[#111827] border-slate-200/80 dark:border-slate-800/80 hover:border-red-700/50 hover:shadow-md'
+                    : 'bg-white dark:bg-[#111827] border-slate-200/80 dark:border-slate-800/80 hover:border-red-700/50 dark:hover:border-red-700/50 hover:shadow-md'
                 }`}
               >
                 <div className="flex items-start gap-4">

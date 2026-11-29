@@ -39,7 +39,7 @@ export function ArticlePicker({ articles, selectedId, levelFilter, onLevelChange
       </div>
 
       {/* Lista de matérias: rolagem horizontal no celular, grade a partir de sm */}
-      <div className="flex gap-3 overflow-x-auto pb-2 snap-x sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible sm:pb-0">
+      <div className="stagger-children flex gap-3 overflow-x-auto pb-2 snap-x sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible sm:pb-0">
         {visibleArticles.map((article) => {
           const isSelected = article.id === selectedId;
           return (
@@ -48,10 +48,10 @@ export function ArticlePicker({ articles, selectedId, levelFilter, onLevelChange
               type="button"
               aria-pressed={isSelected}
               onClick={() => onSelect(article.id)}
-              className={`snap-start shrink-0 w-64 sm:w-auto text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col gap-2 ${
+              className={`card-interactive card-press snap-start shrink-0 w-64 sm:w-auto text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col gap-2 ${
                 isSelected
                   ? 'border-red-700 bg-red-700/5 dark:bg-red-400/10 shadow-sm'
-                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-red-700/40'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-red-700/40 dark:hover:border-red-700/40'
               }`}
             >
               {article.image && (

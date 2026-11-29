@@ -618,7 +618,7 @@ export function PronunciationLibraryTab({ onAddCard, onShowToast }) {
               ? 'Grave alguma palavra para poder baixar'
               : 'Baixa um .zip com todos os seus áudios (uma pasta por palavra) e uma planilha gravacoes.csv'
           }
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-rose-500/50 hover:text-rose-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-rose-500/50 dark:hover:border-rose-500/50 hover:text-rose-600 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Download className="w-3.5 h-3.5" />
           <span>
@@ -756,7 +756,7 @@ export function PronunciationLibraryTab({ onAddCard, onShowToast }) {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="stagger-children grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {visibleWords.map((item) => {
             const isSaved = Boolean(savedIds[item.id]);
             const isThisCardRecording = isRecording && activeRecordCardId === item.id;
@@ -775,7 +775,7 @@ export function PronunciationLibraryTab({ onAddCard, onShowToast }) {
             return (
               <div
                 key={item.id}
-                className="p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/80 shadow-sm hover:border-rose-500/40 transition-all flex flex-col justify-between gap-4"
+                className="card-interactive p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/80 shadow-sm hover:border-rose-500/40 dark:hover:border-rose-500/40 transition-all flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   {/* Topo do Card: Palavra, IPA, Nível e Categoria */}

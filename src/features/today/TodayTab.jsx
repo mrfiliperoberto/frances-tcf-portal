@@ -99,9 +99,9 @@ export function TodayTab({
       </div>
 
       {/* 4 KPI Counters */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="stagger-children grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* KPI 1 */}
-        <div className="bg-white dark:bg-[#111827] p-5 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm transition hover:border-slate-300 dark:hover:border-slate-700">
+        <div className="card-interactive bg-white dark:bg-[#111827] p-5 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm transition hover:border-slate-300 dark:hover:border-slate-700">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Ofensiva de Estudo
@@ -122,7 +122,7 @@ export function TodayTab({
         </div>
 
         {/* KPI 2 */}
-        <div className="bg-white dark:bg-[#111827] p-5 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm transition hover:border-slate-300 dark:hover:border-slate-700">
+        <div className="card-interactive bg-white dark:bg-[#111827] p-5 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm transition hover:border-slate-300 dark:hover:border-slate-700">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Falando com a IA
@@ -141,7 +141,7 @@ export function TodayTab({
         </div>
 
         {/* KPI 3 */}
-        <div className="bg-white dark:bg-[#111827] p-5 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm transition hover:border-slate-300 dark:hover:border-slate-700">
+        <div className="card-interactive bg-white dark:bg-[#111827] p-5 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm transition hover:border-slate-300 dark:hover:border-slate-700">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Revisões de Hoje
@@ -162,7 +162,7 @@ export function TodayTab({
         </div>
 
         {/* KPI 4 */}
-        <div className="bg-white dark:bg-[#111827] p-5 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm transition hover:border-slate-300 dark:hover:border-slate-700">
+        <div className="card-interactive bg-white dark:bg-[#111827] p-5 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm transition hover:border-slate-300 dark:hover:border-slate-700">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Nível Estimado
@@ -222,7 +222,7 @@ export function TodayTab({
             {/* Checklist Interactive Steps */}
             <div className="space-y-3">
               {/* Passo 1 */}
-              <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 transition hover:border-slate-300 dark:hover:border-slate-700">
+              <div className="card-interactive flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 transition hover:border-slate-300 dark:hover:border-slate-700">
                 <label className="flex items-start gap-3 cursor-pointer flex-1">
                   <input
                     type="checkbox"
@@ -249,7 +249,7 @@ export function TodayTab({
               </div>
 
               {/* Passo 2 */}
-              <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 transition hover:border-slate-300 dark:hover:border-slate-700">
+              <div className="card-interactive flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 transition hover:border-slate-300 dark:hover:border-slate-700">
                 <label className="flex items-start gap-3 cursor-pointer flex-1">
                   <input
                     type="checkbox"
@@ -277,7 +277,7 @@ export function TodayTab({
               </div>
 
               {/* Passo 3 */}
-              <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 transition hover:border-slate-300 dark:hover:border-slate-700">
+              <div className="card-interactive flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 transition hover:border-slate-300 dark:hover:border-slate-700">
                 <label className="flex items-start gap-3 cursor-pointer flex-1">
                   <input
                     type="checkbox"
@@ -305,7 +305,7 @@ export function TodayTab({
               </div>
 
               {/* Passo 4 */}
-              <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 transition hover:border-slate-300 dark:hover:border-slate-700">
+              <div className="card-interactive flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 transition hover:border-slate-300 dark:hover:border-slate-700">
                 <label className="flex items-start gap-3 cursor-pointer flex-1">
                   <input
                     type="checkbox"

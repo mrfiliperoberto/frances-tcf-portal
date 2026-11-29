@@ -266,7 +266,7 @@ export function ShadowingStudio({ onSaveErrorToDeck, onShowToast }) {
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
                     selectedCategory === cat
                       ? 'border-rose-500 bg-rose-500/10 text-rose-500'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
                   }`}
                 >
                   {cat}
@@ -285,7 +285,7 @@ export function ShadowingStudio({ onSaveErrorToDeck, onShowToast }) {
                     key={item.id}
                     type="button"
                     onClick={() => setCurrentIndex(idx)}
-                    className={`w-full text-left p-3.5 rounded-xl border transition flex items-start justify-between gap-2 ${
+                    className={`card-interactive w-full text-left p-3.5 rounded-xl border transition flex items-start justify-between gap-2 ${
                       isCurrent
                         ? 'border-2 border-rose-500 bg-rose-500/10 shadow-sm'
                         : 'border-slate-200/70 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-700'

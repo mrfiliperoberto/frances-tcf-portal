@@ -183,7 +183,7 @@ export function ComprehensionOrale({
                 className={`py-2.5 rounded-xl font-extrabold text-xs border transition ${
                   selectedLevel === lvl.id
                     ? 'border-2 border-rose-500 bg-rose-500/10 text-rose-500 shadow-sm'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
                 }`}
               >
                 {lvl.id}
@@ -470,7 +470,7 @@ export function ComprehensionOrale({
                         type="button"
                         disabled={isSubmitted}
                         onClick={() => setSelectedOption(opt.id)}
-                        className={`w-full text-left p-4 rounded-xl border transition flex items-center justify-between gap-3 ${cardStyle}`}
+                        className={`card-interactive w-full text-left p-4 rounded-xl border transition flex items-center justify-between gap-3 ${cardStyle}`}
                       >
                         <div className="flex items-center gap-3">
                           <span
