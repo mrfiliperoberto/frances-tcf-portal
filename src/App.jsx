@@ -5,14 +5,13 @@ import DailyDashboard from './features/dashboard/DailyDashboard';
 import NewsletterTab from './features/newsletter/NewsletterTab';
 import JobAlertsTab from './features/jobs/JobAlertsTab';
 import { useStudyGate, getTabLock } from './services/studyGate';
-import TodayTab from './features/today/TodayTab';
+import DeckTab from './features/deck/DeckTab';
 import AITutorTab from './features/ai-tutor/AITutorTab';
 import ShadowingStudio from './features/shadowing/ShadowingStudio';
 import PronunciationLibraryTab from './features/pronunciation/PronunciationLibraryTab';
 import DailyDictionaryTab from './features/dictionary/DailyDictionaryTab';
 import DailyCartoonTab from './features/cartoon/DailyCartoonTab';
 import GuidedReadingTab from './features/literature/GuidedReadingTab';
-import YouTubeCinemaTab from './features/literature/YouTubeCinemaTab';
 import VideoLessonTab from './features/lessons/VideoLessonTab';
 import LessonsTab from './features/lessons/LessonsTab';
 import TCFSimulatorTab from './features/tcf-simulator/TCFSimulatorTab';
@@ -22,7 +21,6 @@ import { storageService, DEFAULT_STATE } from './services/storageService';
 import { 
   initDatabase, 
   getAllFlashcards, 
-  reviewFlashcard, 
   addFlashcard, 
   addErrorToDeck, 
   getPendingReviewsCount,
@@ -171,53 +169,15 @@ export function App() {
     }
   };
 
-  // Motor SuperMemo SM-2 com Dexie IndexedDB
-  const handleRateCard = async (cardIdOrIndex, quality) => {
+  // Atualiza a lista de cartões e o número de revisões pendentes depois de uma revisão no Deck
+  const refreshFlashcardState = useCallback(async () => {
     try {
-      // Localiza o cartão pelo id ou índice
-      const currentList = state.flashcards || [];
-      const targetCard = currentList.find(c => c.id === cardIdOrIndex) || currentList[state.currentCardIndex % (currentList.length || 1)];
-
-      if (targetCard && targetCard.id) {
-        await reviewFlashcard(targetCard.id, quality);
-      }
-
-      const allCards = await getAllFlashcards();
-      const newDueCount = await getPendingReviewsCount();
-      const nextIndex = (state.currentCardIndex + 1) % (allCards.length || 1);
-
-      setState(prev => {
-        const newDailySteps = { ...prev.dailySteps };
-        if (newDueCount === 0) {
-          newDailySteps[1] = true;
-        }
-
-        return {
-          ...prev,
-          flashcards: allCards,
-          currentCardIndex: nextIndex,
-          pendingReviews: newDueCount,
-          dailySteps: newDailySteps
-        };
-      });
-
-      const qualityLabels = {
-        1: "😓 Errei • Agendado para revisão próxima",
-        3: "🤔 Difícil • Intervalo recalculado",
-        4: "🙂 Bom • Memória reforçada no SM-2",
-        5: "⚡ Fácil • Intervalo com bônus SM-2",
-      };
-      showToast(qualityLabels[quality] || "Avaliação SM-2 registrada!");
+      const [allCards, dueCount] = await Promise.all([getAllFlashcards(), getPendingReviewsCount()]);
+      setState((prev) => ({ ...prev, flashcards: allCards, pendingReviews: dueCount }));
     } catch (err) {
-      console.error("Erro ao avaliar cartão SM-2:", err);
-      // Fallback em caso de erro
-      setState(prev => ({
-        ...prev,
-        currentCardIndex: (prev.currentCardIndex + 1) % (prev.flashcards.length || 1),
-        pendingReviews: Math.max(0, prev.pendingReviews - 1)
-      }));
+      console.error('Erro ao atualizar os cartões:', err);
     }
-  };
+  }, []);
 
   const handleAddCard = async (newCard) => {
     try {
@@ -370,13 +330,10 @@ export function App() {
 
           {(activeTab === 'hoje' || activeTab === 'prova-visto') && (
             <div key={activeTab} id={`tab-${activeTab}`} className="tab-stagger">
-              <TodayTab
-                state={state}
-                onToggleDailyStep={handleToggleDailyStep}
-                onCompleteDayStreak={handleCompleteDayStreak}
-                onRateCard={handleRateCard}
+              <DeckTab
                 onAddCard={handleAddCard}
-                onNavigateTab={navigateTab}
+                onReviewed={refreshFlashcardState}
+                onToggleDailyStep={handleToggleDailyStep}
                 onShowToast={showToast}
               />
             </div>
@@ -446,16 +403,6 @@ export function App() {
                 onCompleteDayStreak={handleCompleteDayStreak}
                 onShowToast={showToast}
                 onAddCard={handleAddCard}
-              />
-            </div>
-          )}
-
-          {activeTab === 'cinema' && (
-            <div key="cinema" id="tab-cinema" className="tab-stagger">
-              <YouTubeCinemaTab
-                onAddCard={handleAddCard}
-                onShowToast={showToast}
-                onCompleteDayStreak={handleCompleteDayStreak}
               />
             </div>
           )}

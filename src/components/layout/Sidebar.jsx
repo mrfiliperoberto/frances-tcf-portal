@@ -4,7 +4,6 @@ import {
   Home,
   Newspaper,
   BookOpen,
-  MonitorPlay,
   BookMarked,
   Clapperboard,
   CheckCircle2,
@@ -42,7 +41,6 @@ export const NAVIGATION_GROUPS = [
       { id: 'cartoon', label: 'Daily Cartoon', icon: Clapperboard },
       { id: 'leitura', label: 'Leitura Guiada', icon: BookOpen },
       { id: 'videoaula', label: 'Teoria em Vídeo', icon: CheckCircle2 },
-      { id: 'cinema', label: 'YouTube Cinema', icon: MonitorPlay },
       { id: 'aulas', label: 'Aulas Estruturadas', icon: GraduationCap }
     ]
   },
