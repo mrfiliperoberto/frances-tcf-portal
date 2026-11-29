@@ -12,7 +12,6 @@ import PronunciationLibraryTab from './features/pronunciation/PronunciationLibra
 import DailyDictionaryTab from './features/dictionary/DailyDictionaryTab';
 import DailyCartoonTab from './features/cartoon/DailyCartoonTab';
 import GuidedReadingTab from './features/literature/GuidedReadingTab';
-import YouTubeCinemaTab from './features/literature/YouTubeCinemaTab';
 import VideoLessonTab from './features/lessons/VideoLessonTab';
 import LessonsTab from './features/lessons/LessonsTab';
 import TCFSimulatorTab from './features/tcf-simulator/TCFSimulatorTab';
@@ -446,16 +445,6 @@ export function App() {
                 onCompleteDayStreak={handleCompleteDayStreak}
                 onShowToast={showToast}
                 onAddCard={handleAddCard}
-              />
-            </div>
-          )}
-
-          {activeTab === 'cinema' && (
-            <div key="cinema" id="tab-cinema" className="tab-stagger">
-              <YouTubeCinemaTab
-                onAddCard={handleAddCard}
-                onShowToast={showToast}
-                onCompleteDayStreak={handleCompleteDayStreak}
               />
             </div>
           )}

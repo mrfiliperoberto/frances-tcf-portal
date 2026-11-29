@@ -33,7 +33,7 @@ describe('daily study sequence', () => {
   it('locks every other menu tab until the 4 steps are done (or an emergency pass is active)', () => {
     const others = NAVIGATION_GROUPS.flatMap((g) => g.items.map((i) => i.id))
       .filter((id) => !ALWAYS_OPEN_TABS.includes(id) && !STUDY_STEPS.some((s) => s.tab === id));
-    expect(others).toEqual(expect.arrayContaining(['tcf', 'ia', 'pronuncia', 'shadowing', 'newsletter', 'vagas', 'cinema', 'aulas']));
+    expect(others).toEqual(expect.arrayContaining(['tcf', 'ia', 'pronuncia', 'shadowing', 'newsletter', 'vagas', 'aulas']));
     others.forEach((id) => {
       expect(getTabLock(id, { pillars: upTo(3) }).locked, id).toBe(true);
       expect(getTabLock(id, { pillars: upTo(4) }).locked, id).toBe(false);

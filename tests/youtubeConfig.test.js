@@ -12,8 +12,7 @@ describe('YouTube player config', () => {
 
   it.each([
     'src/features/cartoon/DailyCartoonTab.jsx',
-    'src/features/lessons/VideoLessonTab.jsx',
-    'src/features/literature/YouTubeCinemaTab.jsx'
+    'src/features/lessons/VideoLessonTab.jsx'
   ])('%s uses the shared config', (path) => {
     expect(source(path)).toContain('YOUTUBE_PLAYER_CONFIG');
   });
