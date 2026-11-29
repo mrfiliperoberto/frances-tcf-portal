@@ -354,7 +354,7 @@ export function App() {
           {activeTab === 'shadowing' && (
             <div key="shadowing" id="tab-shadowing" className="tab-stagger">
               <ShadowingStudio
-                onSaveErrorToDeck={handleSaveErrorToDeck}
+                onAddCard={handleAddCard}
                 onShowToast={showToast}
               />
             </div>
