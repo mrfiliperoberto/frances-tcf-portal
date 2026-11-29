@@ -1,5 +1,5 @@
 import { db, ensureDbOpen } from './db';
-import { LIBRARY_BOOKS, countSentences } from '../data/library';
+import { LIBRARY_BOOKS, FIRST_BOOK_ID, countSentences, chapterLength } from '../data/library';
 
 export const READING_FILTERS = [
   { id: 'all', label: 'Todos' },
@@ -28,10 +28,10 @@ export function bookProgressPercent(book, record) {
   const total = countSentences(book);
   if (total === 0) return 0;
   const done = new Set(record.completedChapters || []);
-  let read = book.chapters.filter((ch) => done.has(ch.id)).reduce((sum, ch) => sum + ch.sentences.length, 0);
+  let read = book.chapters.filter((ch) => done.has(ch.id)).reduce((sum, ch) => sum + chapterLength(ch), 0);
   const current = book.chapters.find((ch) => ch.id === record.chapterId);
   if (current && !done.has(current.id) && record.sentenceIndex >= 0) {
-    read += Math.min(record.sentenceIndex + 1, current.sentences.length);
+    read += Math.min(record.sentenceIndex + 1, chapterLength(current));
   }
   return Math.min(100, Math.round((read / total) * 100));
 }
@@ -45,13 +45,23 @@ export function resumePosition(book, record) {
   return { chapterId: next.id, sentenceIndex: 0 };
 }
 
+/**
+ * Os outros livros ficam trancados até o primeiro (Le Petit Prince) ser lido até o fim.
+ * O próprio primeiro livro nunca é trancado.
+ */
+export function isBookLocked(book, progressById = {}, books = LIBRARY_BOOKS) {
+  if (book.id === FIRST_BOOK_ID) return false;
+  const first = books.find((b) => b.id === FIRST_BOOK_ID);
+  return Boolean(first) && bookStatus(first, progressById[FIRST_BOOK_ID]) !== 'finished';
+}
+
 /** Estante: filtro, busca (título/autor) e ordem (recentes primeiro, depois os não abertos). */
 export function shelf(books, progressById, { filter = 'all', query = '', sort = 'recent' } = {}) {
   const q = query.trim().toLowerCase();
   const list = books
     .map((book) => {
       const record = progressById[book.id];
-      return { book, record, status: bookStatus(book, record), percent: bookProgressPercent(book, record) };
+      return { book, record, status: bookStatus(book, record), percent: bookProgressPercent(book, record), locked: isBookLocked(book, progressById, books) };
     })
     .filter((item) => filter === 'all' || item.status === filter)
     .filter((item) => !q || `${item.book.title} ${item.book.author}`.toLowerCase().includes(q));

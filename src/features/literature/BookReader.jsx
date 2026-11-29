@@ -286,8 +286,15 @@ export function BookReader({ book, record, onBack, onProgress, onAddCard, onShow
               </div>
               {book.source && (
                 <p className="text-[11px] font-sans opacity-60">
-                  Texto em domínio público:{' '}
-                  <a href={book.source.url} target="_blank" rel="noopener noreferrer" className="underline">{book.source.label}</a>. Tradução feita para o app.
+                  {book.source.url ? (
+                    <>
+                      Texto em domínio público:{' '}
+                      <a href={book.source.url} target="_blank" rel="noopener noreferrer" className="underline">{book.source.label}</a>.
+                    </>
+                  ) : (
+                    <>{book.source.label}.</>
+                  )}{' '}
+                  Tradução feita para o app.
                 </p>
               )}
             </footer>
