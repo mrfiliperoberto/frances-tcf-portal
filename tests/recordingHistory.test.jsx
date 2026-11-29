@@ -33,7 +33,7 @@ describe('RecordingHistory (SSR)', () => {
 
   it('renders a collapsed toggle with the recording count', () => {
     const html = renderToString(<RecordingHistory wordId="a" word="a" recordCount={4} />);
-    expect(html).toContain('Minhas gravações (<!-- -->4<!-- -->)');
+    expect(html).toContain('Minhas gravações (4)');
     expect(html).toContain('aria-expanded="false"');
   });
 });

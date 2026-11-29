@@ -39,7 +39,7 @@ describe('Navegação', () => {
   it('destinos de navegação usados nas telas existem', () => {
     const sources = [
       '../src/features/dashboard/DailyDashboard.jsx',
-      '../src/features/today/TodayTab.jsx'
+      '../src/features/deck/DeckTab.jsx'
     ].map((p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf-8'));
     const targets = sources.flatMap((src) =>
       Array.from(src.matchAll(/(?:onNavigateTab\(|tabId: )'([a-z-]+)'/g)).map((m) => m[1])

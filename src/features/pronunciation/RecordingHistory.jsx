@@ -45,8 +45,18 @@ function ScoreBadge({ evaluation }) {
  * Histórico de gravações de uma palavra: data/hora, duração, nota do Gemini, ouvir, apagar e
  * "1ª vs. última" (toca a gravação mais antiga e, em seguida, a mais recente).
  */
-export function RecordingHistory({ wordId, word, recordCount, refreshToken, onDeleted, onShowToast }) {
-  const [isOpen, setIsOpen] = useState(false);
+export function RecordingHistory({
+  wordId,
+  word,
+  recordCount,
+  refreshToken,
+  onDeleted,
+  onShowToast,
+  loadRecordings = null,
+  defaultOpen = false,
+  title = 'Minhas gravações'
+}) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [recordings, setRecordings] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [playingKey, setPlayingKey] = useState(null);
@@ -77,7 +87,7 @@ export function RecordingHistory({ wordId, word, recordCount, refreshToken, onDe
     if (!isOpen) return undefined;
     let cancelled = false;
     setIsLoading(true);
-    getRecordingsForWord(wordId)
+    (loadRecordings ? loadRecordings() : getRecordingsForWord(wordId))
       .then((rows) => {
         if (!cancelled) setRecordings(rows);
       })
@@ -91,7 +101,7 @@ export function RecordingHistory({ wordId, word, recordCount, refreshToken, onDe
     return () => {
       cancelled = true;
     };
-  }, [isOpen, wordId, refreshToken, onShowToast]);
+  }, [isOpen, wordId, refreshToken, onShowToast, loadRecordings]);
 
   // Toca uma sequência de gravações, uma após a outra.
   const playSequence = useCallback(
@@ -141,7 +151,7 @@ export function RecordingHistory({ wordId, word, recordCount, refreshToken, onDe
     try {
       await deleteVoiceRecording(recording.id);
       setRecordings((prev) => prev.filter((r) => r.id !== recording.id));
-      if (onDeleted) onDeleted(wordId);
+      if (onDeleted) onDeleted(wordId, recording);
       if (onShowToast) onShowToast('Gravação apagada.', 'success');
     } catch (err) {
       console.error('Erro ao apagar gravação:', err);
@@ -166,7 +176,7 @@ export function RecordingHistory({ wordId, word, recordCount, refreshToken, onDe
       >
         <span className="flex items-center gap-1.5">
           <History className="w-3.5 h-3.5 text-rose-500" />
-          Minhas gravações ({recordCount})
+          {`${title} (${recordCount})`}
         </span>
         {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
       </button>

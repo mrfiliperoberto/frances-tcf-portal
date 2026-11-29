@@ -100,6 +100,35 @@ export async function setRecordingEvaluation(id, { score, feedback = '' } = {}) 
   return updated ? evaluation : null;
 }
 
+/** Gravações por id (com o áudio), da mais recente para a mais antiga. Ids inexistentes são ignorados. */
+export async function getRecordingsByIds(ids = []) {
+  if (!Array.isArray(ids) || ids.length === 0) return [];
+  await ensureDbOpen();
+  const rows = (await db.voiceRecordings.bulkGet(ids)).filter(Boolean);
+  return rows.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+}
+
+/**
+ * Resumo de todas as gravações SEM o áudio (para listas e estatísticas do Deck):
+ * { id, wordId, word, source, recordedAt, durationSec, score }.
+ */
+export async function listRecordingSummaries() {
+  await ensureDbOpen();
+  const summaries = [];
+  await db.voiceRecordings.each((r) => {
+    summaries.push({
+      id: r.id,
+      wordId: r.wordId,
+      word: r.word || '',
+      source: r.source || PRONUNCIATION_LIBRARY_SOURCE,
+      recordedAt: r.recordedAt,
+      durationSec: r.durationSec,
+      score: Number.isFinite(r.evaluation?.score) ? r.evaluation.score : null
+    });
+  });
+  return summaries;
+}
+
 export async function deleteVoiceRecording(id) {
   await ensureDbOpen();
   await db.voiceRecordings.delete(id);
