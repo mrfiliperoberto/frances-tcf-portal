@@ -28,13 +28,26 @@ describe('Daily Cartoon seed', () => {
     });
   });
 
-  it('has 15-day sprints whose "days" label matches their episodes', () => {
-    CARTOON_SPRINTS_SEED.forEach((sprint) => {
-      expect(sprint.episodes, `sprint ${sprint.sprintId}`).toHaveLength(15);
+  it('has 15-day sprints (the final review may be shorter) whose "days" label matches their episodes', () => {
+    CARTOON_SPRINTS_SEED.forEach((sprint, index) => {
+      const isLast = index === CARTOON_SPRINTS_SEED.length - 1;
+      if (isLast) {
+        expect(sprint.episodes.length, `sprint ${sprint.sprintId}`).toBeGreaterThanOrEqual(5);
+        expect(sprint.episodes.length).toBeLessThanOrEqual(15);
+      } else {
+        expect(sprint.episodes, `sprint ${sprint.sprintId}`).toHaveLength(15);
+      }
       const first = sprint.episodes[0].day;
-      expect(sprint.days).toBe(`${first} a ${first + 14}`);
+      const last = sprint.episodes[sprint.episodes.length - 1].day;
+      expect(sprint.days).toBe(`${first} a ${last}`);
       expect(sprint.level).toBeTruthy();
     });
+  });
+
+  it('covers the whole year (365 days) and ends with the final review', () => {
+    const days = episodes.map((ep) => ep.day);
+    expect(days.at(-1)).toBe(365);
+    expect(CARTOON_SPRINTS_SEED.at(-1).theme).toMatch(/Revisão final/);
   });
 });
 
@@ -51,7 +64,7 @@ describe('Teoria em Vídeo seed', () => {
       expect(lesson.id).toMatch(/^vl_\d+$/);
       expect(lesson.url, lesson.id).toMatch(YOUTUBE_URL);
       expect(lesson.title.trim().length, lesson.id).toBeGreaterThan(0);
-      expect(['A1', 'A2', 'B1', 'B2']).toContain(lesson.level);
+      expect(['A1', 'A2', 'B1', 'B2', 'C1']).toContain(lesson.level);
     });
   });
 });
