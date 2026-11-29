@@ -189,6 +189,19 @@ db.version(JOB_ALERTS_DB_VERSION).stores({
 });
 
 /**
+ * v12 — transcrições dos vídeos (painel lateral sincronizado).
+ *
+ * Só ADICIONA a store `videoTranscripts` (chave: id do vídeo no YouTube). Cada registro guarda
+ * os trechos { start, end, fr, pt } gerados pelo Gemini, para que cada vídeo seja transcrito
+ * uma única vez por aparelho. Acesso via services/videoTranscripts.js.
+ */
+export const VIDEO_TRANSCRIPTS_DB_VERSION = 12;
+
+db.version(VIDEO_TRANSCRIPTS_DB_VERSION).stores({
+  videoTranscripts: 'videoId, createdAt'
+});
+
+/**
  * Estado observável da abertura do banco, para a UI de recuperação.
  * state: 'idle' | 'opening' | 'ready' | 'error'
  */

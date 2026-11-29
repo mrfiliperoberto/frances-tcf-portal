@@ -71,7 +71,7 @@ describe('Migração v8 → v10 (passando pela v9)', () => {
     openedDb = mod.db;
     await mod.initDatabase();
 
-    expect(mod.db.verno).toBe(11);
+    expect(mod.db.verno).toBe(12);
     expect(mod.dbStatus.state).toBe('ready');
     const after = await readAllRaw(mod.db);
 
@@ -296,7 +296,7 @@ describe('Falhas de abertura nunca apagam dados', () => {
 
     await mod.retryDatabaseOpen();
     expect(mod.dbStatus.state).toBe('ready');
-    expect(mod.db.verno).toBe(11);
+    expect(mod.db.verno).toBe(12);
     vi.doUnmock('../src/services/dbBackup.js');
   });
 });
@@ -334,7 +334,7 @@ describe('Migração v9 → v10 (voiceRecordings)', () => {
     await mod.initDatabase();
 
     expect(mod.dbStatus.state).toBe('ready');
-    expect(mod.db.verno).toBe(11);
+    expect(mod.db.verno).toBe(12);
     const after = await readAllRaw(mod.db);
     for (const store of Object.keys(V9_SCHEMA)) {
       for (const record of before[store]) {
@@ -371,7 +371,7 @@ describe('Migração v10 → v11 (Alerta de Vagas)', () => {
     await mod.initDatabase();
 
     expect(mod.dbStatus.state).toBe('ready');
-    expect(mod.db.verno).toBe(11);
+    expect(mod.db.verno).toBe(12);
     expect((await mod.db.dailyWords.get('dict_200')).reviewCount).toBe(5);
     const [recording] = await mod.db.voiceRecordings.toArray();
     expect(new Uint8Array(recording.audio)).toEqual(new Uint8Array([1, 2, 3]));
@@ -386,5 +386,37 @@ describe('Migração v10 → v11 (Alerta de Vagas)', () => {
     expect(snaps).toHaveLength(1);
     expect(snaps[0].fromVersion).toBe(10);
     expect(snaps[0].counts.voiceRecordings).toBe(1);
+  });
+});
+
+describe('Migração v11 → v12 (transcrições de vídeo)', () => {
+  it('preserva vagas e dados, cria snapshot e adiciona videoTranscripts vazia', async () => {
+    const legacy = new Dexie(DB_NAME);
+    legacy.version(11).stores({
+      ...V9_SCHEMA,
+      voiceRecordings: '++id, wordId, recordedAt, source',
+      jobProfile: 'id',
+      jobPostings: 'id, source, postedAt, firstSeenAt, status'
+    });
+    await legacy.open();
+    await legacy.jobPostings.put({ id: 'jobicy:1', source: 'jobicy', status: 'applied', postedAt: '2026-11-20T00:00:00.000Z' });
+    await legacy.dailyWords.put({ id: 'dict_200', word: 'abandonner', reviewCount: 3, reviewDates: [], isMastered: false });
+    legacy.close();
+
+    const mod = await import('../src/services/db.js');
+    openedDb = mod.db;
+    await mod.initDatabase();
+
+    expect(mod.dbStatus.state).toBe('ready');
+    expect(mod.db.verno).toBe(12);
+    expect((await mod.db.jobPostings.get('jobicy:1')).status).toBe('applied');
+    expect((await mod.db.dailyWords.get('dict_200')).reviewCount).toBe(3);
+    expect(await mod.db.videoTranscripts.count()).toBe(0);
+    expect(mod.db.videoTranscripts.schema.primKey.keyPath).toBe('videoId');
+
+    const backup = await import('../src/services/dbBackup.js');
+    const snaps = await backup.listSnapshots();
+    expect(snaps).toHaveLength(1);
+    expect(snaps[0].fromVersion).toBe(11);
   });
 });
