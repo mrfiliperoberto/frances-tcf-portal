@@ -35,6 +35,7 @@ import {
 } from '../../services/db';
 import { formatDateYYYYMMDD } from '../../services/sm2Algorithm';
 import { playFrench, stopFrench } from '../../services/ttsService';
+import { notifyStudyGateChanged } from '../../services/studyGate';
 
 function toDateKey(dateInput) {
   try {
@@ -483,6 +484,7 @@ export function DailyDashboard({
         studyDay: currentStudyDay
       });
       setTodayProgress(saved);
+      notifyStudyGateChanged();
       if (onShowToast) {
         onShowToast('📓 Tópico validado no caderno de 10 matérias!');
       }
