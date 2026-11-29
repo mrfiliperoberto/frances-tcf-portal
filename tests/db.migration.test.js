@@ -71,7 +71,7 @@ describe('Migração v8 → v10 (passando pela v9)', () => {
     openedDb = mod.db;
     await mod.initDatabase();
 
-    expect(mod.db.verno).toBe(14);
+    expect(mod.db.verno).toBe(15);
     expect(mod.dbStatus.state).toBe('ready');
     const after = await readAllRaw(mod.db);
 
@@ -296,7 +296,7 @@ describe('Falhas de abertura nunca apagam dados', () => {
 
     await mod.retryDatabaseOpen();
     expect(mod.dbStatus.state).toBe('ready');
-    expect(mod.db.verno).toBe(14);
+    expect(mod.db.verno).toBe(15);
     vi.doUnmock('../src/services/dbBackup.js');
   });
 });
@@ -334,7 +334,7 @@ describe('Migração v9 → v10 (voiceRecordings)', () => {
     await mod.initDatabase();
 
     expect(mod.dbStatus.state).toBe('ready');
-    expect(mod.db.verno).toBe(14);
+    expect(mod.db.verno).toBe(15);
     const after = await readAllRaw(mod.db);
     for (const store of Object.keys(V9_SCHEMA)) {
       for (const record of before[store]) {
@@ -371,7 +371,7 @@ describe('Migração v10 → v11 (Alerta de Vagas)', () => {
     await mod.initDatabase();
 
     expect(mod.dbStatus.state).toBe('ready');
-    expect(mod.db.verno).toBe(14);
+    expect(mod.db.verno).toBe(15);
     expect((await mod.db.dailyWords.get('dict_200')).reviewCount).toBe(5);
     const [recording] = await mod.db.voiceRecordings.toArray();
     expect(new Uint8Array(recording.audio)).toEqual(new Uint8Array([1, 2, 3]));
@@ -408,7 +408,7 @@ describe('Migração v11 → v12 (transcrições de vídeo)', () => {
     await mod.initDatabase();
 
     expect(mod.dbStatus.state).toBe('ready');
-    expect(mod.db.verno).toBe(14);
+    expect(mod.db.verno).toBe(15);
     expect((await mod.db.jobPostings.get('jobicy:1')).status).toBe('applied');
     expect((await mod.db.dailyWords.get('dict_200')).reviewCount).toBe(3);
     expect(await mod.db.videoTranscripts.count()).toBe(0);
@@ -441,7 +441,7 @@ describe('Migração v12 → v13 (comprovações de estudo)', () => {
     await mod.initDatabase();
 
     expect(mod.dbStatus.state).toBe('ready');
-    expect(mod.db.verno).toBe(14);
+    expect(mod.db.verno).toBe(15);
     expect((await mod.db.videoTranscripts.get('zUz8D7EDa7I')).segments[0].fr).toBe('Bonjour');
     expect((await mod.db.dailyProgress.get('2026-11-28')).pillars.dictionary).toBe(true);
     expect(await mod.db.studyProofs.count()).toBe(0);
@@ -474,7 +474,7 @@ describe('Migração v13 → v14 (progresso do Shadowing)', () => {
     await mod.initDatabase();
 
     expect(mod.dbStatus.state).toBe('ready');
-    expect(mod.db.verno).toBe(14);
+    expect(mod.db.verno).toBe(15);
     expect(await mod.db.studyProofs.count()).toBe(1);
     expect((await mod.db.voiceRecordings.toArray())[0].word).toBe('abandonner');
     expect(await mod.db.shadowingProgress.count()).toBe(0);
@@ -483,5 +483,43 @@ describe('Migração v13 → v14 (progresso do Shadowing)', () => {
     const snaps = await backup.listSnapshots();
     expect(snaps).toHaveLength(1);
     expect(snaps[0].fromVersion).toBe(13);
+  });
+});
+
+describe('Migração v14 → v15 (progresso de leitura)', () => {
+  it('preserva o progresso do Shadowing e da leitura antiga, cria snapshot e adiciona readingProgress vazia', async () => {
+    const legacy = new Dexie(DB_NAME);
+    legacy.version(14).stores({
+      ...V9_SCHEMA,
+      voiceRecordings: '++id, wordId, recordedAt, source',
+      jobProfile: 'id',
+      jobPostings: 'id, source, postedAt, firstSeenAt, status',
+      videoTranscripts: 'videoId, createdAt',
+      studyProofs: '++id, date, pillar, createdAt',
+      shadowingProgress: 'sentenceId, status, lastPracticedAt'
+    });
+    await legacy.open();
+    await legacy.shadowingProgress.put({ sentenceId: 3, status: 'practicing', attempts: 2, lastPracticedAt: '2026-11-29T10:00:00.000Z' });
+    await legacy.guidedReading.put({ id: 1, book_title: 'Le Petit Prince', chapter: 'Chapitre I', is_completed: true });
+    legacy.close();
+
+    const mod = await import('../src/services/db.js');
+    openedDb = mod.db;
+    await mod.initDatabase();
+
+    expect(mod.dbStatus.state).toBe('ready');
+    expect(mod.db.verno).toBe(15);
+    expect((await mod.db.shadowingProgress.get(3)).attempts).toBe(2);
+    expect(await mod.db.readingProgress.count()).toBe(0);
+
+    // quem tinha concluído o capítulo I de Le Petit Prince continua com ele concluído
+    const rp = await import('../src/services/readingProgress.js');
+    const progress = await rp.getAllReadingProgress();
+    expect(progress['le-petit-prince'].completedChapters).toEqual(['chapitre-1']);
+
+    const backup = await import('../src/services/dbBackup.js');
+    const snaps = await backup.listSnapshots();
+    expect(snaps).toHaveLength(1);
+    expect(snaps[0].fromVersion).toBe(14);
   });
 });

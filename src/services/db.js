@@ -229,6 +229,18 @@ db.version(SHADOWING_DB_VERSION).stores({
 });
 
 /**
+ * v15 — Leitura Guiada com biblioteca.
+ *
+ * Só ADICIONA a store `readingProgress`: um registro por livro (`bookId`) com o marcador
+ * (capítulo + frase), os capítulos concluídos e as datas. Acesso via services/readingProgress.js.
+ */
+export const READING_DB_VERSION = 15;
+
+db.version(READING_DB_VERSION).stores({
+  readingProgress: 'bookId, lastReadAt'
+});
+
+/**
  * Estado observável da abertura do banco, para a UI de recuperação.
  * state: 'idle' | 'opening' | 'ready' | 'error'
  */
