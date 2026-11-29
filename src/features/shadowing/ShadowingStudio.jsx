@@ -1,756 +1,650 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
+  AudioWaveform,
+  Headphones,
   Mic,
-  Volume2,
   Square,
   Play,
-  Sparkles,
+  Volume2,
+  EyeOff,
+  Eye,
   ChevronLeft,
   ChevronRight,
-  Shuffle,
-  Headphones,
-  Trash2,
-  Activity,
-  CheckCircle2,
-  AlertCircle,
-  Zap,
   Check,
-  Gauge,
-  Radio,
-  Repeat
+  GitCompare,
+  Sparkles,
+  Loader2,
+  BookmarkPlus,
+  Star
 } from 'lucide-react';
 import { SHADOWING_SENTENCES, SHADOWING_CATEGORIES } from '../../data/shadowingSentences';
-import { evaluateShadowingAudio, getGeminiApiKey } from '../../services/geminiService';
-import { useFrenchAudio } from '../../hooks/useFrenchAudio';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
+import { playFrench, stopFrench } from '../../services/ttsService';
+import { evaluateShadowingAudio, getGeminiApiKey } from '../../services/geminiService';
+import { saveVoiceRecording, setRecordingEvaluation, countRecordingsByWord } from '../../services/voiceRecordings';
+import { arrayBufferToBase64 } from '../../services/imageCompress';
+import {
+  SHADOWING_STEPS,
+  SHADOWING_RECORDING_SOURCE,
+  MASTERY_SCORE,
+  MASTERY_DAYS,
+  shadowingWordId,
+  deriveStatus,
+  pickSentenceOfTheDay,
+  summarizeProgress,
+  getAllShadowingProgress,
+  markShadowingStep,
+  recordSoloAttempt,
+  recordSoloScore
+} from '../../services/shadowingProgress';
+import { RecordingHistory } from '../pronunciation/RecordingHistory';
 
-const LEVEL_FILTERS = ['Todos', 'A1', 'A2', 'B1', 'B2'];
+const LEVELS = ['Todos', 'A1', 'A2', 'B1', 'B2'];
+const LISTEN_TIMES = 3;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function ShadowingStudio({ onSaveErrorToDeck, onShowToast }) {
-  const [selectedLevel, setSelectedLevel] = useState('Todos');
-  const [selectedCategory, setSelectedCategory] = useState('Todas');
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isEvaluating, setIsEvaluating] = useState(false);
-  const [evaluationResult, setEvaluationResult] = useState(null);
-  const [savedToDeck, setSavedToDeck] = useState(false);
-  const [practiceScores, setPracticeScores] = useState({}); // { [sentenceId]: score }
+const STATUS_STYLE = {
+  new: { dot: 'bg-slate-300 dark:bg-slate-600', label: 'Nova' },
+  practicing: { dot: 'bg-amber-500', label: 'Praticando' },
+  mastered: { dot: 'bg-emerald-500', label: 'Dominada' }
+};
 
-  const userAudioRef = useRef(null);
-  const resultRef = useRef(null);
-
-  const { speakText, stopSpeaking, isSpeaking } = useFrenchAudio();
-  const {
-    isRecording,
-    recordingTime,
-    audioBlob,
-    audioUrl,
-    mimeType,
-    error: recorderError,
-    startRecording,
-    stopRecording,
-    clearRecording,
-    getBase64
-  } = useAudioRecorder();
-
-  const hasApiKey = Boolean(getGeminiApiKey());
-
-  // Filtra frases conforme nível e categoria
-  const filteredSentences = SHADOWING_SENTENCES.filter((item) => {
-    const matchLevel = selectedLevel === 'Todos' || item.level === selectedLevel;
-    const matchCategory = selectedCategory === 'Todas' || item.category === selectedCategory;
-    return matchLevel && matchCategory;
+function playBlobUrl(url) {
+  return new Promise((resolve) => {
+    if (!url || typeof Audio === 'undefined') return resolve();
+    const audio = new Audio(url);
+    audio.onended = () => resolve();
+    audio.onerror = () => resolve();
+    audio.play().catch(() => resolve());
   });
+}
 
-  const activeList = filteredSentences.length > 0 ? filteredSentences : SHADOWING_SENTENCES;
-  const currentSentence = activeList[currentIndex % activeList.length] || SHADOWING_SENTENCES[0];
+async function blobToBase64(blob) {
+  const buffer = typeof blob.arrayBuffer === 'function' ? await blob.arrayBuffer() : await new Response(blob).arrayBuffer();
+  return arrayBufferToBase64(buffer);
+}
 
-  // Limpa gravação e avaliação ao trocar de frase
-  useEffect(() => {
-    stopSpeaking();
-    clearRecording();
-    setEvaluationResult(null);
-    setSavedToDeck(false);
-  }, [currentSentence.id]);
+/** Lista "Sua trilha": frases filtradas com o estado de cada uma. */
+function SentenceTrail({ sentences, progressById, selectedId, suggestedId, onSelect }) {
+  return (
+    <ol className="space-y-1.5 max-h-[32rem] overflow-y-auto pr-1">
+      {sentences.map((s) => {
+        const status = deriveStatus(progressById[s.id]);
+        const best = progressById[s.id]?.bestScore;
+        const isSelected = s.id === selectedId;
+        return (
+          <li key={s.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(s.id)}
+              className={`card-interactive w-full text-left p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer ${
+                isSelected
+                  ? 'border-rose-500 bg-rose-500/5 dark:bg-rose-500/10'
+                  : 'border-slate-200/70 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-600'
+              }`}
+            >
+              <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${STATUS_STYLE[status].dot}`} title={STATUS_STYLE[status].label} />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  {s.level} · {s.category}
+                  {s.id === suggestedId && <span className="px-1.5 rounded bg-rose-600 text-white normal-case tracking-normal">Frase do dia</span>}
+                </span>
+                <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100 line-clamp-2">{s.french}</span>
+              </span>
+              {Number.isFinite(best) && <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400">{best}</span>}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
-  // Exibe erro de permissão de microfone se houver
-  useEffect(() => {
-    if (recorderError && onShowToast) {
-      onShowToast(recorderError);
+export function ShadowingStudio({ onAddCard, onShowToast, initialProgress = null }) {
+  const [level, setLevel] = useState('Todos');
+  const [category, setCategory] = useState('Todas');
+  const [progressById, setProgressById] = useState(initialProgress || {});
+  const [suggestedId, setSuggestedId] = useState(() =>
+    initialProgress ? pickSentenceOfTheDay(SHADOWING_SENTENCES, initialProgress)?.id ?? null : null
+  );
+  const [selectedId, setSelectedId] = useState(suggestedId);
+  const [progressLoaded, setProgressLoaded] = useState(Boolean(initialProgress));
+  const [step, setStep] = useState('listen');
+  const [hideText, setHideText] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [showTranslation, setShowTranslation] = useState(false);
+  const [busy, setBusy] = useState(null); // 'listen' | 'chunk-<i>' | 'shadow' | 'compare' | 'evaluate'
+  const [listenCount, setListenCount] = useState(0);
+  const [heardChunks, setHeardChunks] = useState([]);
+  const [shadowTake, setShadowTake] = useState(null); // { url }
+  const [soloTake, setSoloTake] = useState(null); // { id, url, blob, mimeType }
+  const [evaluation, setEvaluation] = useState(null);
+  const [recordCount, setRecordCount] = useState(0);
+  const [historyToken, setHistoryToken] = useState(0);
+  const [savedToDeck, setSavedToDeck] = useState(false);
+
+  const pendingRef = useRef(null); // { mode: 'shadow' | 'solo', startedAt }
+  const hasApiKey = Boolean(getGeminiApiKey());
+  const { isRecording, recordingTime, audioBlob, mimeType, error: recorderError, startRecording, stopRecording, clearRecording } = useAudioRecorder();
+
+  const filtered = useMemo(
+    () => SHADOWING_SENTENCES.filter((s) => (level === 'Todos' || s.level === level) && (category === 'Todas' || s.category === category)),
+    [level, category]
+  );
+  const current =
+    SHADOWING_SENTENCES.find((s) => s.id === selectedId) ||
+    pickSentenceOfTheDay(filtered, progressById) ||
+    SHADOWING_SENTENCES[0];
+  const summary = useMemo(() => summarizeProgress(SHADOWING_SENTENCES, progressById), [progressById]);
+  const record = progressById[current.id];
+  const stepsDone = record?.stepsDone || {};
+
+  const refreshProgress = useCallback(async () => {
+    try {
+      setProgressById(await getAllShadowingProgress());
+    } catch (err) {
+      console.error('Erro ao carregar o progresso do Shadowing:', err);
+    } finally {
+      setProgressLoaded(true);
     }
-  }, [recorderError]);
+  }, []);
 
-  const handlePrevSentence = () => {
-    setCurrentIndex((prev) => (prev - 1 + activeList.length) % activeList.length);
-  };
+  useEffect(() => {
+    if (initialProgress) return;
+    refreshProgress();
+  }, [initialProgress, refreshProgress]);
 
-  const handleNextSentence = () => {
-    setCurrentIndex((prev) => (prev + 1) % activeList.length);
-  };
+  // Frase do dia: calculada ao abrir (com o progresso carregado) e ao mudar o filtro. Fica fixa durante a
+  // sessão: gravar uma frase muda o estado dela, mas não pode trocar a frase no meio do treino.
+  useEffect(() => {
+    if (!progressLoaded) return;
+    const pick = pickSentenceOfTheDay(filtered, progressById);
+    setSuggestedId(pick ? pick.id : null);
+    setSelectedId((prev) => (prev != null && filtered.some((s) => s.id === prev) ? prev : pick ? pick.id : null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressLoaded, filtered]);
 
-  const handleRandomSentence = () => {
-    if (activeList.length <= 1) return;
-    const nextIdx = Math.floor(Math.random() * activeList.length);
-    setCurrentIndex(nextIdx);
-    if (onShowToast) onShowToast("🎲 Nova frase de Shadowing sorteada!");
-  };
+  // Troca de frase: zera o que é da sessão
+  useEffect(() => {
+    stopFrench();
+    clearRecording();
+    pendingRef.current = null;
+    setStep('listen');
+    setHideText(false);
+    setShowGuide(false);
+    setShowTranslation(false);
+    setListenCount(0);
+    setHeardChunks([]);
+    setShadowTake(null);
+    setSoloTake(null);
+    setEvaluation(null);
+    setSavedToDeck(false);
+    setBusy(null);
+    countRecordingsByWord()
+      .then((counts) => setRecordCount(counts.get(shadowingWordId(current.id)) || 0))
+      .catch(() => setRecordCount(0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current.id]);
 
-  const handlePlayNative = (rate = 0.94) => {
-    if (isSpeaking) {
-      stopSpeaking();
+  useEffect(() => () => stopFrench(), []);
+
+  useEffect(() => {
+    if (recorderError) onShowToast?.(recorderError, 'error');
+  }, [recorderError, onShowToast]);
+
+  const completeStep = useCallback(
+    async (stepId) => {
+      try {
+        const saved = await markShadowingStep(current.id, stepId);
+        setProgressById((prev) => ({ ...prev, [current.id]: saved }));
+      } catch (err) {
+        console.error('Erro ao salvar o passo:', err);
+      }
+    },
+    [current.id]
+  );
+
+  // Gravação finalizada: "Sombra" fica só para ouvir; "Sozinho" é salva (vai para o Deck) e conta a tentativa
+  useEffect(() => {
+    const pending = pendingRef.current;
+    if (!audioBlob || !pending) return;
+    pendingRef.current = null;
+    const url = URL.createObjectURL(audioBlob);
+    if (pending.mode === 'shadow') {
+      setShadowTake({ url });
+      completeStep('shadow');
       return;
     }
-    speakText(currentSentence.french, rate);
-  };
+    const durationSec = (Date.now() - pending.startedAt) / 1000;
+    (async () => {
+      try {
+        const saved = await saveVoiceRecording({
+          wordId: shadowingWordId(current.id),
+          word: current.french,
+          blob: audioBlob,
+          mimeType,
+          durationSec,
+          source: SHADOWING_RECORDING_SOURCE
+        });
+        if (!saved) {
+          onShowToast?.('Gravação curta demais. Tente de novo falando a frase inteira.', 'error');
+          return;
+        }
+        setSoloTake({ id: saved.id, url, blob: audioBlob, mimeType: saved.mimeType });
+        setEvaluation(null);
+        const progress = await recordSoloAttempt(current.id);
+        setProgressById((prev) => ({ ...prev, [current.id]: progress }));
+        setRecordCount((n) => n + 1);
+        setHistoryToken((t) => t + 1);
+      } catch (err) {
+        console.error('Erro ao salvar a gravação:', err);
+        onShowToast?.('Não foi possível salvar a gravação.', 'error');
+      }
+    })();
+  }, [audioBlob, mimeType, current.id, current.french, completeStep, onShowToast]);
 
-  const handlePlayUserRecording = () => {
-    if (!userAudioRef.current) return;
-    stopSpeaking();
-    userAudioRef.current.currentTime = 0;
-    userAudioRef.current.play();
-  };
+  const play = (text) => playFrench(text).catch(() => onShowToast?.('Não foi possível tocar o áudio de referência.', 'error'));
 
-  // Toca o nativo e, logo em seguida, toca a gravação do aluno para comparar ritmo
-  const handleCompareSequence = () => {
-    if (!audioUrl) return;
-    speakText(currentSentence.french, 0.94);
-    if (onShowToast) {
-      onShowToast("🎧 Ouvindo Nativo... Dê play na sua gravação em seguida para comparar o ritmo!");
+  function stopAll() {
+    stopFrench();
+    if (isRecording) stopRecording();
+    setBusy(null);
+  }
+
+  // Passo 1: ouvir 3 vezes; na 3ª o texto some
+  const handleListen = async () => {
+    if (busy) return stopAll();
+    setBusy('listen');
+    try {
+      for (let i = 1; i <= LISTEN_TIMES; i += 1) {
+        setListenCount(i);
+        setHideText(i === LISTEN_TIMES);
+        const result = await play(current.french);
+        if (result?.cancelled) return;
+        if (i < LISTEN_TIMES) await wait(900);
+      }
+      await completeStep('listen');
+      setStep('chunks');
+    } finally {
+      setBusy(null);
     }
   };
 
-  const handleEvaluateShadowing = async () => {
-    if (!audioBlob || isEvaluating) return;
-    setIsEvaluating(true);
-
+  // Passo 2: cada bloco
+  const handleChunk = async (index) => {
+    setBusy(`chunk-${index}`);
     try {
-      const base64Audio = await getBase64();
-      if (!base64Audio) throw new Error("Não foi possível converter sua gravação de voz.");
-
-      const result = await evaluateShadowingAudio({
-        base64Audio,
-        mimeType,
-        targetSentence: currentSentence.french,
-        focusPoints: currentSentence.focusPoints || []
-      });
-
-      setEvaluationResult(result);
-
-      if (typeof result.pronunciationScore === 'number') {
-        setPracticeScores((prev) => ({
-          ...prev,
-          [currentSentence.id]: Math.max(prev[currentSentence.id] || 0, result.pronunciationScore)
-        }));
-      }
-
-      setTimeout(() => {
-        resultRef.current?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-
-      if (onShowToast) {
-        onShowToast(`✨ Avaliação concluída! Nota Fonética: ${result.pronunciationScore}/100`);
-      }
-    } catch (err) {
-      console.error("[ShadowingStudio] Erro na avaliação:", err);
-      if (onShowToast) {
-        onShowToast(`❌ Erro Gemini: ${err.message || 'Falha ao avaliar pronúncia.'}`);
+      await play(current.chunks[index]);
+      if (!heardChunks.includes(index)) {
+        const next = [...heardChunks, index];
+        setHeardChunks(next);
+        if (next.length === current.chunks.length) completeStep('chunks');
       }
     } finally {
-      setIsEvaluating(false);
+      setBusy(null);
     }
   };
 
-  const handleSaveSentenceToDeck = async () => {
-    if (savedToDeck) return;
-    setSavedToDeck(true);
+  // Passo 3: grava enquanto o áudio toca (com fones)
+  const handleShadow = async () => {
+    if (busy === 'shadow') return stopAll();
+    setBusy('shadow');
+    setShadowTake(null);
+    try {
+      pendingRef.current = { mode: 'shadow', startedAt: Date.now() };
+      await startRecording();
+      await wait(250);
+      await play(current.french);
+      await wait(700);
+    } finally {
+      stopRecording();
+      setBusy(null);
+    }
+  };
 
-    const feedbackNote = evaluationResult?.surgicalFeedback
-      ? `Feedback Fonético: ${evaluationResult.surgicalFeedback}`
-      : `Foco Fonético: ${(currentSentence.focusPoints || []).join(' • ')}`;
+  // Passo 4: grava sozinho
+  const handleSoloToggle = async () => {
+    if (isRecording) {
+      stopRecording();
+      return;
+    }
+    stopFrench();
+    setEvaluation(null);
+    pendingRef.current = { mode: 'solo', startedAt: Date.now() };
+    await startRecording();
+  };
 
-    if (onSaveErrorToDeck) {
-      await onSaveErrorToDeck({
-        original: `${currentSentence.portuguese} [${currentSentence.phoneticGuide}]`,
-        corrected: currentSentence.french,
-        explanation: feedbackNote,
-        source: `Shadowing Studio (${currentSentence.level} • ${currentSentence.category})`
+  const handleCompare = async () => {
+    if (!soloTake) return;
+    if (busy === 'compare') return stopAll();
+    setBusy('compare');
+    try {
+      const result = await play(current.french);
+      if (result?.cancelled) return;
+      await wait(500);
+      await playBlobUrl(soloTake.url);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleEvaluate = async () => {
+    if (!soloTake || !hasApiKey || busy) return;
+    setBusy('evaluate');
+    try {
+      const result = await evaluateShadowingAudio({
+        base64Audio: await blobToBase64(soloTake.blob),
+        mimeType: soloTake.mimeType,
+        targetSentence: current.french,
+        focusPoints: current.focusPoints || []
       });
+      setEvaluation(result);
+      if (Number.isFinite(result.pronunciationScore)) {
+        await setRecordingEvaluation(soloTake.id, { score: result.pronunciationScore, feedback: result.surgicalFeedback || '' });
+        const progress = await recordSoloScore(current.id, result.pronunciationScore);
+        setProgressById((prev) => ({ ...prev, [current.id]: progress }));
+        setHistoryToken((t) => t + 1);
+        if (progress.status === 'mastered') onShowToast?.('🏆 Frase dominada!', 'success');
+      }
+    } catch (err) {
+      console.error('[Shadowing] Erro na avaliação:', err);
+      onShowToast?.(`Não foi possível avaliar agora: ${err.message || 'erro do Gemini'}`, 'error');
+    } finally {
+      setBusy(null);
     }
   };
 
-  const recMin = String(Math.floor(recordingTime / 60)).padStart(2, '0');
+  const handleSaveToDeck = async () => {
+    if (savedToDeck || !onAddCard) return;
+    await onAddCard({ front: current.french, back: current.portuguese, phonetic: current.phoneticGuide, category: `Shadowing • ${current.level}` });
+    setSavedToDeck(true);
+  };
+
+  const goRelative = (delta) => {
+    const index = filtered.findIndex((s) => s.id === current.id);
+    const next = filtered[(index + delta + filtered.length) % filtered.length];
+    if (next) setSelectedId(next.id);
+  };
+
+  const status = deriveStatus(record);
   const recSec = String(recordingTime % 60).padStart(2, '0');
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
-      className="space-y-6"
-    >
-      {/* Top Banner Header */}
-      <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center gap-1.5">
-              <Radio className="w-3.5 h-3.5" />
-              <span>Laboratório Fonético & Ritmo</span>
-            </span>
-            {hasApiKey ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                🟢 Micro-Correction Gemini Ativa
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                <span className="w-2 h-2 rounded-full bg-amber-500" />
-                🟡 Modo Offline (Sem Chave)
-              </span>
-            )}
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="space-y-6">
+      {/* Cabeçalho */}
+      <header className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/80 space-y-4">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest bg-rose-600/10 text-rose-600 dark:text-rose-400 border border-rose-600/20">
+          <AudioWaveform className="w-3.5 h-3.5" /> Shadowing Studio
+        </span>
+        <h1 className="font-display font-bold text-3xl sm:text-4xl text-slate-900 dark:text-white">Fale junto, como uma sombra</h1>
+        <p className="text-sm text-slate-600 dark:text-slate-400 max-w-3xl">
+          Shadowing é imitar o áudio quase ao mesmo tempo, até o ritmo e a melodia da frase saírem naturalmente. Cada frase tem 4 passos:
+          <strong> ouvir</strong>, repetir em <strong>blocos</strong>, falar como <strong>sombra</strong> e gravar <strong>sozinho</strong>. O áudio de referência é uma voz sintética em francês canadense.
+        </p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          <span className="font-bold text-emerald-600 dark:text-emerald-400">{summary.mastered} dominadas</span>
+          <span className="font-bold text-amber-600 dark:text-amber-400">{summary.practicing} praticando</span>
+          <span className="text-slate-500 dark:text-slate-400">{summary.new} novas · {summary.total} frases</span>
+        </div>
+        <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex" aria-hidden="true">
+          <div className="bg-emerald-500 transition-all duration-700" style={{ width: `${(summary.mastered / summary.total) * 100}%` }} />
+          <div className="bg-amber-500 transition-all duration-700" style={{ width: `${(summary.practicing / summary.total) * 100}%` }} />
+        </div>
+      </header>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        {/* Trilha */}
+        <aside className="order-2 lg:order-1 p-4 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/80 space-y-3">
+          <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">Sua trilha</h2>
+          <div className="flex flex-wrap gap-1.5">
+            {LEVELS.map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => setLevel(lvl)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  level === lvl ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                {lvl}
+              </button>
+            ))}
           </div>
-          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
-            Shadowing Studio • Treino de Pronúncia e Cadência Canadense
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-            Ouça a frase nativa, grave sua voz imediatamente em seguida, compare lado a lado no Dual Player e receba correção fonética cirúrgica.
-          </p>
-        </div>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            aria-label="Categoria fonética"
+            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200"
+          >
+            {SHADOWING_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>{cat === 'Todas' ? 'Todas as categorias' : cat}</option>
+            ))}
+          </select>
+          {filtered.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">Nenhuma frase com esses filtros.</p>
+          ) : (
+            <SentenceTrail sentences={filtered} progressById={progressById} selectedId={current.id} suggestedId={suggestedId} onSelect={setSelectedId} />
+          )}
+        </aside>
 
-        {/* Filtros Rápidos de Nível */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-900 p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 self-start">
-          {LEVEL_FILTERS.map((lvl) => (
-            <button
-              key={lvl}
-              type="button"
-              onClick={() => {
-                setSelectedLevel(lvl);
-                setCurrentIndex(0);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
-                selectedLevel === lvl
-                  ? 'bg-rose-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {lvl}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Grid: Coluna Esquerda (Trilha de Frases) & Coluna Direita (Dual Player Studio + Avaliação) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Coluna Esquerda: Categorias Fonéticas e Lista de Frases */}
-        <div className="space-y-6">
-          <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400">
-                Desafio Fonético p/ Brasileiros
-              </h3>
-              <span className="text-xs font-mono font-bold text-rose-500">
-                {activeList.length} frases
-              </span>
-            </div>
-
-            {/* Pílulas de Categoria */}
-            <div className="flex flex-wrap gap-1.5">
-              {SHADOWING_CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(cat);
-                    setCurrentIndex(0);
-                  }}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
-                    selectedCategory === cat
-                      ? 'border-rose-500 bg-rose-500/10 text-rose-500'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-
-            {/* Lista de Frases Selecionáveis */}
-            <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-              {activeList.map((item, idx) => {
-                const isCurrent = item.id === currentSentence.id;
-                const bestScore = practiceScores[item.id];
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setCurrentIndex(idx)}
-                    className={`card-interactive w-full text-left p-3.5 rounded-xl border transition flex items-start justify-between gap-2 ${
-                      isCurrent
-                        ? 'border-2 border-rose-500 bg-rose-500/10 shadow-sm'
-                        : 'border-slate-200/70 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                          {item.level}
-                        </span>
-                        <span className="text-[11px] font-bold text-rose-500 truncate">
-                          {item.category}
-                        </span>
-                      </div>
-                      <p className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-2">
-                        {item.french}
-                      </p>
-                    </div>
-
-                    {bestScore !== undefined && (
-                      <span className="shrink-0 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 font-mono font-extrabold text-[11px] border border-emerald-500/30">
-                        {bestScore}%
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Coluna Direita (2 cols): Card Central da Frase + Interface Dual Player + Micro-Correction */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Card Central da Frase Alvo */}
-          <div className="bg-white dark:bg-[#111827] p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm space-y-6">
-            {/* Barra de Navegação entre Frases */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-500 font-mono font-extrabold text-xs border border-rose-500/20">
-                  Nível {currentSentence.level}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-400 font-bold text-xs border border-blue-500/20">
-                  {currentSentence.category}
+        {/* Estúdio */}
+        <section className="order-1 lg:order-2 lg:col-span-2 space-y-5">
+          <div className="p-5 sm:p-7 rounded-3xl bg-gradient-to-br from-slate-900 via-[#131C31] to-rose-950 text-white border border-slate-800 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30">{current.level}</span>
+                <span className="text-slate-300">{current.category}</span>
+                <span className="inline-flex items-center gap-1 text-slate-300 normal-case tracking-normal">
+                  <span className={`w-2 h-2 rounded-full ${STATUS_STYLE[status].dot}`} /> {STATUS_STYLE[status].label}
+                  {Number.isFinite(record?.bestScore) && ` · melhor nota ${record.bestScore}`}
                 </span>
               </div>
-
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handlePrevSentence}
-                  className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
-                  title="Frase anterior"
-                >
+                <button type="button" onClick={() => goRelative(-1)} className="p-2 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer" aria-label="Frase anterior">
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <span className="text-xs font-mono font-bold px-2 text-slate-500">
-                  {(currentIndex % activeList.length) + 1} / {activeList.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleNextSentence}
-                  className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
-                  title="Próxima frase"
-                >
+                <button type="button" onClick={() => goRelative(1)} className="p-2 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer" aria-label="Próxima frase">
                   <ChevronRight className="w-4 h-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={handleRandomSentence}
-                  className="ml-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/10 hover:text-rose-500 text-slate-600 dark:text-slate-300 text-xs font-bold transition flex items-center gap-1"
-                  title="Sortear frase"
-                >
-                  <Shuffle className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Sortear</span>
-                </button>
               </div>
             </div>
 
-            {/* Frase Alvo em Francês + Guia Fonético + Tradução */}
-            <div className="p-6 sm:p-7 rounded-2xl bg-gradient-to-br from-slate-900 via-[#131C31] to-slate-950 text-white border border-slate-800 space-y-4 shadow-inner">
-              <div className="space-y-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-widest text-rose-400 block">
-                  Frase Alvo em Francês (Leia e Imite o Ritmo):
+            <div className="relative">
+              <p className={`font-display font-bold text-2xl sm:text-3xl leading-snug transition-all duration-500 ${hideText ? 'blur-md select-none' : ''}`}>
+                « {current.french} »
+              </p>
+              {hideText && (
+                <span className="absolute inset-0 flex items-center justify-center text-xs font-bold uppercase tracking-widest text-rose-200">
+                  Só de ouvido
                 </span>
-                <p
-                  id="shadowing-target-sentence"
-                  className="font-display text-xl sm:text-2xl md:text-3xl font-extrabold leading-snug tracking-tight text-white"
-                >
-                  "{currentSentence.french}"
-                </p>
-              </div>
-
-              {/* Guia Fonético e de Liaisons */}
-              <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-[10px] uppercase tracking-wider text-blue-300 font-bold block mb-0.5">
-                  Guia de Pronúncia & Liaisons (‿):
-                </span>
-                <p className="font-mono text-xs sm:text-sm text-rose-300 font-semibold">
-                  [{currentSentence.phoneticGuide}]
-                </p>
-              </div>
-
-              {/* Tradução abaixo */}
-              <div className="pt-2 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                <p className="text-xs sm:text-sm text-slate-300 italic">
-                  🇧🇷 "{currentSentence.portuguese}"
-                </p>
-                <button
-                  type="button"
-                  onClick={handleSaveSentenceToDeck}
-                  disabled={savedToDeck}
-                  className={`shrink-0 px-3 py-1.5 rounded-xl font-bold text-xs transition flex items-center gap-1.5 ${
-                    savedToDeck
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-white/10 hover:bg-white/20 text-amber-300 border border-white/10'
-                  }`}
-                >
-                  {savedToDeck ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Salvo no SM-2</span>
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="w-3.5 h-3.5 fill-amber-400" />
-                      <span>⚡ Salvar no Deck</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Pontos de Atenção Fonética da Frase */}
-            <div className="space-y-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400 block">
-                🎯 Desafios Fonéticos Desta Frase:
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {(currentSentence.focusPoints || []).map((pt, i) => (
-                  <div
-                    key={i}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed flex items-start gap-2"
-                  >
-                    <span className="w-5 h-5 rounded-full bg-rose-500/10 text-rose-500 font-mono font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
-                      {i + 1}
-                    </span>
-                    <span>{pt}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* INTERFACE DUAL PLAYER: Player Nativo vs Gravador do Aluno (Comparação Lado a Lado) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-              {/* PLAYER 1: Áudio Nativo (Referência) */}
-              <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-blue-500 flex items-center gap-1.5">
-                      <Volume2 className="w-4 h-4" />
-                      1. Player Nativo (Referência)
-                    </span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 font-bold">
-                      fr-CA / fr-FR
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Ouça a entonação e as liaisons antes de gravar sua tentativa.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    id="btn-shadowing-native"
-                    onClick={() => handlePlayNative(0.94)}
-                    className={`flex-1 py-3 px-4 rounded-xl font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-md ${
-                      isSpeaking
-                        ? 'bg-amber-500 text-slate-950 animate-pulse'
-                        : 'bg-blue-600 hover:bg-blue-500 text-white shadow-blue-600/20'
-                    }`}
-                  >
-                    {isSpeaking ? (
-                      <>
-                        <Square className="w-4 h-4 fill-current" />
-                        <span>Parar Áudio</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="w-4 h-4" />
-                        <span>Ouvir Nativo (1.0x)</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePlayNative(0.75)}
-                    className="py-3 px-3.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex items-center gap-1.5"
-                    title="Ouvir em velocidade reduzida (0.75x) para perceber as ligações"
-                  >
-                    <Gauge className="w-4 h-4 text-blue-500" />
-                    <span>0.75x</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* PLAYER 2: Gravador do Aluno */}
-              <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-rose-500 flex items-center gap-1.5">
-                      <Mic className="w-4 h-4" />
-                      2. Sua Voz (Gravação Shadowing)
-                    </span>
-                    {isRecording && (
-                      <span className="text-[11px] font-mono font-bold text-rose-500 animate-pulse">
-                        ● {recMin}:{recSec}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Repita em voz alta imitando a melodia da frase nativa.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {!isRecording ? (
-                    <button
-                      type="button"
-                      id="btn-shadowing-record"
-                      onClick={startRecording}
-                      className="flex-1 py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-rose-600/25 transition flex items-center justify-center gap-2"
-                    >
-                      <Mic className="w-4 h-4" />
-                      <span>{audioBlob ? 'Regravar Minha Voz' : 'Gravar Minha Voz'}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={stopRecording}
-                      className="flex-1 py-3 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs sm:text-sm animate-pulse shadow-lg shadow-red-600/35 transition flex items-center justify-center gap-2"
-                    >
-                      <Square className="w-4 h-4 fill-white" />
-                      <span>Parar ({recMin}:{recSec})</span>
-                    </button>
-                  )}
-
-                  {audioBlob && !isRecording && (
-                    <button
-                      type="button"
-                      onClick={clearRecording}
-                      className="p-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:text-rose-500 text-slate-500 transition"
-                      title="Descartar gravação"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* BARRA DE COMPARAÇÃO LADO A LADO (Exibida após o aluno gravar a voz) */}
-            <AnimatePresence>
-              {audioUrl && !isRecording && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 8 }}
-                  className="p-5 rounded-2xl bg-gradient-to-r from-blue-950/40 via-slate-900 to-rose-950/40 border border-blue-500/30 space-y-4"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-xl bg-rose-500/20 text-rose-400">
-                        <Headphones className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs sm:text-sm font-extrabold text-white">
-                          Comparação Lado a Lado (Nativo vs. Sua Gravação)
-                        </h4>
-                        <p className="text-xs text-slate-300">
-                          Dê play nos dois áudios abaixo para comparar seu ritmo, cadência e pronúncia:
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleCompareSequence}
-                      className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition flex items-center gap-1.5 border border-white/15 shrink-0"
-                    >
-                      <Repeat className="w-3.5 h-3.5 text-blue-300" />
-                      <span>Ouvir Nativo + Comparar</span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-                    {/* Botão rápido para tocar Nativo novamente */}
-                    <button
-                      type="button"
-                      onClick={() => handlePlayNative(0.94)}
-                      className="p-3 rounded-xl bg-slate-950/80 hover:bg-slate-950 border border-blue-500/30 text-blue-300 font-bold text-xs flex items-center justify-center gap-2 transition"
-                    >
-                      <Volume2 className="w-4 h-4 text-blue-400" />
-                      <span>▶️ Tocar Áudio Nativo (IA)</span>
-                    </button>
-
-                    {/* Player nativo HTML5 com a gravação do aluno */}
-                    <div className="p-2 rounded-xl bg-slate-950/80 border border-rose-500/30 flex items-center gap-2">
-                      <audio
-                        ref={userAudioRef}
-                        src={audioUrl}
-                        controls
-                        className="w-full h-8"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Botão Principal: Avaliar minha Pronúncia (Gemini) */}
-                  <div className="pt-2 flex justify-end">
-                    <button
-                      type="button"
-                      id="btn-evaluate-shadowing"
-                      onClick={handleEvaluateShadowing}
-                      disabled={isEvaluating}
-                      className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-rose-600 via-red-600 to-blue-600 hover:from-rose-500 hover:to-blue-500 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-rose-600/25 transition flex items-center justify-center gap-2"
-                    >
-                      {isEvaluating ? (
-                        <>
-                          <span className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                          <span>Analisando Fonética da Frase com Gemini...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-4 h-4" />
-                          <span>Avaliar minha Pronúncia (Gemini)</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </motion.div>
               )}
-            </AnimatePresence>
-          </div>
+            </div>
 
-          {/* CARD DE RESULTADO: Micro-Correction Fonética via Gemini */}
-          <AnimatePresence>
-            {evaluationResult && (
-              <motion.div
-                ref={resultRef}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="bg-white dark:bg-[#111827] p-6 sm:p-7 rounded-2xl border border-emerald-500/30 shadow-xl space-y-5"
+            <div className="flex flex-wrap gap-2 text-xs">
+              <button type="button" onClick={() => setHideText((v) => !v)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 font-bold cursor-pointer">
+                {hideText ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />} {hideText ? 'Mostrar texto' : 'Esconder texto'}
+              </button>
+              <button type="button" onClick={() => setShowGuide((v) => !v)} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 font-bold cursor-pointer">
+                {showGuide ? 'Esconder guia fonético' : 'Guia fonético'}
+              </button>
+              <button type="button" onClick={() => setShowTranslation((v) => !v)} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 font-bold cursor-pointer">
+                {showTranslation ? 'Esconder tradução' : 'Tradução'}
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveToDeck}
+                disabled={savedToDeck}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 font-bold cursor-pointer disabled:opacity-60"
               >
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-                  <div>
-                    <span className="text-xs font-extrabold uppercase text-emerald-500 tracking-wider flex items-center gap-1.5">
-                      <Activity className="w-4 h-4" />
-                      Micro-Correction Fonética • Gemini Multimodal
-                    </span>
-                    <h4 className="font-display text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-                      Diagnóstico Cirúrgico da Sua Pronúncia
-                    </h4>
-                  </div>
+                <BookmarkPlus className="w-3.5 h-3.5" /> {savedToDeck ? 'No Deck' : 'Salvar no Deck'}
+              </button>
+            </div>
+            {showGuide && <p className="font-mono text-sm text-rose-200 bg-black/20 rounded-xl px-3 py-2">[{current.phoneticGuide}]</p>}
+            {showTranslation && <p className="text-sm italic text-slate-200">🇧🇷 {current.portuguese}</p>}
 
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`px-4 py-2.5 rounded-2xl border text-center ${
-                        evaluationResult.pronunciationScore >= 80
-                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
-                          : evaluationResult.pronunciationScore >= 60
-                          ? 'bg-amber-500/10 border-amber-500/30 text-amber-500'
-                          : 'bg-rose-500/10 border-rose-500/30 text-rose-500'
+            {/* Passos */}
+            <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {SHADOWING_STEPS.map((s, i) => {
+                const done = Boolean(stepsDone[s.id]);
+                const active = step === s.id;
+                return (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      onClick={() => setStep(s.id)}
+                      aria-current={active ? 'step' : undefined}
+                      className={`w-full rounded-xl px-3 py-2 text-left border transition-colors cursor-pointer ${
+                        active ? 'bg-white text-slate-900 border-white' : 'bg-white/5 border-white/10 hover:bg-white/10'
                       }`}
                     >
-                      <span className="block text-[10px] uppercase font-bold opacity-80">
-                        Pronunciation Score
+                      <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider opacity-70">
+                        {done ? <Check className="w-3 h-3 text-emerald-500" /> : `${i + 1}.`} Passo
                       </span>
-                      <span className="text-2xl font-extrabold font-mono">
-                        {evaluationResult.pronunciationScore}/100
-                      </span>
+                      <span className="block text-sm font-bold">{s.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <AnimatePresence mode="wait">
+              <motion.div key={step} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }} className="rounded-2xl bg-black/25 border border-white/10 p-4 space-y-3">
+                {step === 'listen' && (
+                  <>
+                    <p className="text-sm text-slate-200">Ouça a frase {LISTEN_TIMES} vezes prestando atenção na melodia. Na última, o texto some: tente acompanhar só de ouvido.</p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button type="button" onClick={handleListen} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 font-bold text-sm cursor-pointer">
+                        {busy === 'listen' ? <Square className="w-4 h-4 fill-white" /> : <Headphones className="w-4 h-4" />}
+                        {busy === 'listen' ? `Ouvindo ${listenCount}/${LISTEN_TIMES}…` : `Ouvir ${LISTEN_TIMES} vezes`}
+                      </button>
+                      <button type="button" onClick={() => play(current.french)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">
+                        <Volume2 className="w-3.5 h-3.5" /> Ouvir 1 vez
+                      </button>
                     </div>
-                  </div>
-                </div>
+                  </>
+                )}
 
-                {/* O que a IA ouviu (Transcrição) */}
-                <div className="space-y-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
-                    O que o Gemini ouviu na sua gravação:
-                  </span>
-                  <p className="text-xs sm:text-sm font-mono p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 text-slate-800 dark:text-slate-200 italic">
-                    "{evaluationResult.spokenTranscription}"
-                  </p>
-                </div>
+                {step === 'chunks' && (
+                  <>
+                    <p className="text-sm text-slate-200">Toque em cada bloco, ouça e <strong>repita em voz alta</strong> logo em seguida, copiando o ritmo e as ligações.</p>
+                    <div className="flex flex-wrap gap-2">
+                      {current.chunks.map((chunk, i) => (
+                        <button
+                          key={chunk}
+                          type="button"
+                          onClick={() => handleChunk(i)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold border cursor-pointer transition-colors ${
+                            heardChunks.includes(i) ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-100' : 'bg-white/5 border-white/15 hover:bg-white/10'
+                          }`}
+                        >
+                          {busy === `chunk-${i}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : heardChunks.includes(i) ? <Check className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                          {chunk}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs text-slate-400">{heardChunks.length}/{current.chunks.length} blocos</p>
+                  </>
+                )}
 
-                {/* Feedback Cirúrgico Principal */}
-                <div className="p-4 rounded-xl bg-rose-500/5 border border-rose-500/20 space-y-2">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-rose-500 flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4" />
-                    Onde Ajustar na Fonética Desta Frase:
-                  </span>
-                  <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
-                    {evaluationResult.surgicalFeedback}
-                  </p>
-                </div>
+                {step === 'shadow' && (
+                  <>
+                    <p className="text-sm text-slate-200">
+                      Coloque <strong>fones de ouvido</strong>. Ao apertar, o áudio toca e você fala <strong>junto</strong>, colado nele, como uma sombra. A gravação para sozinha no fim.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button type="button" onClick={handleShadow} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 font-bold text-sm cursor-pointer">
+                        {busy === 'shadow' ? <Square className="w-4 h-4 fill-white" /> : <Mic className="w-4 h-4" />}
+                        {busy === 'shadow' ? `Gravando junto… 0:${recSec}` : 'Gravar junto com o áudio'}
+                      </button>
+                      {shadowTake && (
+                        <button type="button" onClick={() => playBlobUrl(shadowTake.url)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">
+                          <Play className="w-3.5 h-3.5" /> Ouvir minha sombra
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-400">Repita quantas vezes quiser: esta gravação serve só para você se ouvir e não é salva.</p>
+                  </>
+                )}
 
-                {/* Ajustes Pontuais & Ritmo */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-blue-400 block">
-                      🔍 Ajustes Fonéticos Pontuais:
-                    </span>
-                    <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                      {(evaluationResult.specificCorrections || []).map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-blue-500 shrink-0 mt-0.5" />
-                          <span>{item}</span>
+                {step === 'solo' && (
+                  <>
+                    <p className="text-sm text-slate-200">Agora sem o áudio: grave a frase inteira sozinho. Depois compare com a referência{hasApiKey ? ' e peça a nota da IA' : ''}.</p>
+                    <ul className="space-y-1">
+                      {(current.focusPoints || []).map((point) => (
+                        <li key={point} className="text-xs text-slate-300 flex gap-1.5">
+                          <Star className="w-3 h-3 mt-0.5 shrink-0 text-amber-400" /> {point}
                         </li>
                       ))}
                     </ul>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-2 flex flex-col justify-between">
-                    <div className="space-y-1.5">
-                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 block">
-                        🎼 Ritmo & Prosódia:
-                      </span>
-                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                        {evaluationResult.rhythmTip}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleSaveSentenceToDeck}
-                      disabled={savedToDeck}
-                      className={`mt-3 w-full py-2.5 px-3 rounded-xl font-bold text-xs transition flex items-center justify-center gap-1.5 ${
-                        savedToDeck
-                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/30'
-                      }`}
-                    >
-                      {savedToDeck ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleSoloToggle}
+                        disabled={busy === 'shadow'}
+                        className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm cursor-pointer ${isRecording ? 'bg-rose-500 animate-pulse' : 'bg-rose-600 hover:bg-rose-500'}`}
+                      >
+                        {isRecording ? <Square className="w-4 h-4 fill-white" /> : <Mic className="w-4 h-4" />}
+                        {isRecording ? `Parar (0:${recSec})` : soloTake ? 'Gravar de novo' : 'Gravar sozinho'}
+                      </button>
+                      {soloTake && (
                         <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Salvo no Deck SM-2 ✓</span>
-                        </>
-                      ) : (
-                        <>
-                          <Zap className="w-3.5 h-3.5 fill-amber-500" />
-                          <span>⚡ Salvar Frase + Feedback no Deck SM-2</span>
+                          <button type="button" onClick={handleCompare} className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold cursor-pointer">
+                            {busy === 'compare' ? <Square className="w-3.5 h-3.5 fill-white" /> : <GitCompare className="w-3.5 h-3.5" />} Comparar: referência → você
+                          </button>
+                          {hasApiKey && (
+                            <button type="button" onClick={handleEvaluate} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold cursor-pointer disabled:opacity-60">
+                              {busy === 'evaluate' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} Avaliar com IA
+                            </button>
+                          )}
                         </>
                       )}
-                    </button>
-                  </div>
-                </div>
+                    </div>
+                    {!hasApiKey && (
+                      <p className="text-xs text-amber-300">
+                        Sem a chave do Gemini não há nota: compare você mesmo. A frase conta como dominada depois de gravar sozinho em {MASTERY_DAYS} dias diferentes (com a IA, a partir de nota {MASTERY_SCORE}).
+                      </p>
+                    )}
+                  </>
+                )}
               </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+            </AnimatePresence>
+          </div>
+
+          {evaluation && (
+            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="p-5 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800/80 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">Avaliação da IA</h3>
+                <span className={`px-3 py-1 rounded-xl font-mono font-extrabold ${evaluation.pronunciationScore >= MASTERY_SCORE ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}`}>
+                  {evaluation.pronunciationScore}/100
+                </span>
+              </div>
+              {evaluation.spokenTranscription && (
+                <p className="text-sm text-slate-600 dark:text-slate-300"><strong>O que a IA ouviu:</strong> {evaluation.spokenTranscription}</p>
+              )}
+              {evaluation.surgicalFeedback && <p className="text-sm text-slate-800 dark:text-slate-100">{evaluation.surgicalFeedback}</p>}
+              {(evaluation.specificCorrections || []).length > 0 && (
+                <ul className="list-disc pl-5 space-y-1 text-sm text-slate-600 dark:text-slate-300">
+                  {evaluation.specificCorrections.map((c) => <li key={c}>{c}</li>)}
+                </ul>
+              )}
+              {evaluation.rhythmTip && <p className="text-xs text-slate-500 dark:text-slate-400">Ritmo: {evaluation.rhythmTip}</p>}
+            </motion.div>
+          )}
+
+          <RecordingHistory
+            wordId={shadowingWordId(current.id)}
+            word={current.french}
+            recordCount={recordCount}
+            refreshToken={historyToken}
+            onDeleted={() => setRecordCount((n) => Math.max(0, n - 1))}
+            onShowToast={onShowToast}
+            title="Suas gravações desta frase"
+          />
+        </section>
       </div>
     </motion.div>
   );
 }
 
 export default ShadowingStudio;
-

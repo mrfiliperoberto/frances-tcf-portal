@@ -216,6 +216,19 @@ db.version(STUDY_PROOFS_DB_VERSION).stores({
 });
 
 /**
+ * v14 — Shadowing com método em 4 passos.
+ *
+ * Só ADICIONA a store `shadowingProgress`: um registro por frase (`sentenceId`) com passos feitos,
+ * tentativas, notas, dias praticados e o estado (praticando / dominada). As gravações continuam em
+ * `voiceRecordings` (source 'shadowing'). Acesso via services/shadowingProgress.js.
+ */
+export const SHADOWING_DB_VERSION = 14;
+
+db.version(SHADOWING_DB_VERSION).stores({
+  shadowingProgress: 'sentenceId, status, lastPracticedAt'
+});
+
+/**
  * Estado observável da abertura do banco, para a UI de recuperação.
  * state: 'idle' | 'opening' | 'ready' | 'error'
  */

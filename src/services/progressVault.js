@@ -11,6 +11,7 @@ import { db, ensureDbOpen, isDailyWordDue, reviewFlashcard, completeDailyWordRev
 import { isCardDue, formatDateYYYYMMDD } from './sm2Algorithm';
 import { listRecordingSummaries, PRONUNCIATION_LIBRARY_SOURCE } from './voiceRecordings';
 import { PRONUNCIATION_DICT } from '../data/pronunciationDict';
+import { SHADOWING_SENTENCES } from '../data/shadowingSentences';
 
 export const SOURCE_LABELS = {
   dictionary: 'Dicionário',
@@ -104,10 +105,11 @@ const earlierDate = (a, b) => (!a ? b || null : !b ? a : a < b ? a : b);
  * - status: a ficha fica com o estado mais avançado entre as fontes (dominada > revisando > nova).
  * - due: há revisão pendente hoje (Dicionário ou SM-2); `dueFrom` diz de qual fonte.
  */
-export function buildVault({ flashcards = [], dailyWords = [], recordings = [], pronunciationDict = PRONUNCIATION_DICT, today = formatDateYYYYMMDD(new Date()) } = {}) {
+export function buildVault({ flashcards = [], dailyWords = [], recordings = [], pronunciationDict = PRONUNCIATION_DICT, shadowingSentences = SHADOWING_SENTENCES, today = formatDateYYYYMMDD(new Date()) } = {}) {
   const entries = new Map();
   const dictById = new Map(pronunciationDict.map((item) => [String(item.id), item]));
   const dictByTerm = new Map(pronunciationDict.map((item) => [normalizeTerm(item.word), item]));
+  const shadowById = new Map(shadowingSentences.map((item) => [`shadow-${item.id}`, item]));
 
   const entryFor = (term) => {
     const key = normalizeTerm(term);
@@ -170,6 +172,8 @@ export function buildVault({ flashcards = [], dailyWords = [], recordings = [], 
       entry.pronunciationId = entry.pronunciationId ?? dictItem.id;
       fill(entry, { translation: dictItem.translation, ipa: dictItem.ipa, level: dictItem.level });
     }
+    const sentence = shadowById.get(String(rec.wordId));
+    if (sentence) fill(entry, { translation: sentence.portuguese, ipa: sentence.phoneticGuide, level: sentence.level });
     raiseStatus(entry, 'reviewing');
     entry.recordings.push(rec);
     entry.lastActivity = laterIso(entry.lastActivity, rec.recordedAt);
