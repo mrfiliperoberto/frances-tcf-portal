@@ -313,7 +313,7 @@ export function DailyDictionaryTab({ onAddCard, onShowToast }) {
   if (loading) {
     return (
       <div className="p-12 text-center text-slate-500 dark:text-slate-400 font-sans">
-        Carregando o Dicionário Diário Nivelado do IndexedDB...
+        Carregando o Dicionário Diário...
       </div>
     );
   }
@@ -544,7 +544,7 @@ export function DailyDictionaryTab({ onAddCard, onShowToast }) {
                 </blockquote>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400 pl-5 font-mono">
-                  ID: {currentWord.id} • Fonética IPA: {wordIpa} • Nível: {wordLevel}
+                  Fonética: {wordIpa} • Nível: {wordLevel}
                 </p>
               </div>
 
@@ -566,7 +566,7 @@ export function DailyDictionaryTab({ onAddCard, onShowToast }) {
                           : 'Marcar Palavra do Dia como Estudada'}
                       </span>
                       <span className="text-xs text-slate-500 dark:text-slate-400">
-                        Grava `studiedAt` e gera `reviewDates` para +15, +30 e +45 dias no IndexedDB.
+                        Agenda as revisões desta palavra para daqui a 15, 30 e 45 dias.
                       </span>
                     </div>
                   </label>

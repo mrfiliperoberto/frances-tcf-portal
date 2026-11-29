@@ -337,7 +337,7 @@ export function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-14 md:pt-6 pb-24 md:pb-12 overflow-x-hidden">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-16 md:pt-6 pb-24 md:pb-12 overflow-x-hidden">
         <DatabaseRecoveryBanner status={databaseStatus} onRetry={handleRetryDatabase} />
 
         <AnimatePresence mode="wait">

@@ -14,7 +14,7 @@ export const CANADA_EXPRESSIONS = [
   {
     expr: "Bienvenue !",
     fr: "— Merci beaucoup pour votre aide ! — Bienvenue !",
-    pt: "De nada! / Por nada! (influência de 'You\\'re welcome').",
+    pt: "De nada! / Por nada! (influência de 'You're welcome').",
     context: "Muito comum ouvir em lojas, cafés e serviços em Montréal e Québec."
   },
   {

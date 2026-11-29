@@ -73,7 +73,7 @@ export function TodayTab({
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-[#131C31] to-rose-950 text-white p-6 sm:p-8 border border-slate-800 shadow-xl">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-sm text-xs font-medium text-rose-300 border border-white/10">
+            <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1 rounded-2xl bg-white/10 backdrop-blur-sm text-xs font-medium text-rose-300 border border-white/10">
               <span>🇫🇷 🇨🇦 Método Guiado sem Decoreba</span>
               <span>•</span>
               <span className="capitalize">{todayFormatted}</span>

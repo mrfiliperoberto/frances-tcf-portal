@@ -190,7 +190,7 @@ export function DashboardTab({ onNavigateTab, fallbackStreak = 0 }) {
       id: 'leitura',
       step: 'Missão 03',
       title: 'Leitura Guiada Interativa',
-      subtitle: 'Le Petit Prince com tradução no Hover e Google Neural TTS (fr-CA)',
+      subtitle: 'Le Petit Prince com tradução por frase e áudio em francês canadense',
       icon: BookOpen,
       done: missionStatus.leitura
     },
@@ -470,7 +470,7 @@ export function DashboardTab({ onNavigateTab, fallbackStreak = 0 }) {
               </div>
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400 block">
-                  Histórico Oficial IndexedDB
+                  Histórico salvo neste aparelho
                 </span>
                 <h3 className="font-display font-bold text-xl text-slate-900 dark:text-white">
                   Desempenho no Simulador TCF Canada

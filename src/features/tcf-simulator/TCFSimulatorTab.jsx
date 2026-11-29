@@ -451,7 +451,7 @@ export function TCFSimulatorTab({
         <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm space-y-3">
           <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <History className="w-4 h-4 text-rose-500" />
-            <span>Histórico Oficial de Simulados TCF (IndexedDB)</span>
+            <span>Histórico de simulados TCF</span>
           </h3>
           {history.length === 0 ? (
             <p className="text-xs text-slate-400 py-2">

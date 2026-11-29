@@ -15,6 +15,8 @@ import {
   Download
 } from 'lucide-react';
 import { PRONUNCIATION_DICT } from '../../data/pronunciationDict';
+
+const WORDS_PAGE_SIZE = 24;
 import { db, syncDailyDictionarySeed } from '../../services/db';
 import { useFrenchAudio } from '../../hooks/useFrenchAudio';
 import { useAudioRecorder } from '../../hooks/useAudioRecorder';
@@ -342,6 +344,13 @@ export function PronunciationLibraryTab({ onAddCard, onShowToast }) {
       return matchLevel && matchCategory && matchLetter && matchSearch;
     });
   }, [words, selectedLevel, selectedCategory, selectedLetter, searchQuery]);
+
+  // Mostra os cards aos poucos (193 de uma vez deixava a página enorme e pesada no celular)
+  const [visibleCount, setVisibleCount] = useState(WORDS_PAGE_SIZE);
+  useEffect(() => {
+    setVisibleCount(WORDS_PAGE_SIZE);
+  }, [selectedLevel, selectedCategory, selectedLetter, searchQuery]);
+  const visibleWords = filteredWords.slice(0, visibleCount);
 
   /**
    * Conta um acesso de escuta (áudio nativo ou frase de exemplo): incrementa reviewCount em
@@ -748,7 +757,7 @@ export function PronunciationLibraryTab({ onAddCard, onShowToast }) {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredWords.map((item) => {
+          {visibleWords.map((item) => {
             const isSaved = Boolean(savedIds[item.id]);
             const isThisCardRecording = isRecording && activeRecordCardId === item.id;
             const isThisCardEvaluating = evaluatingCardId === item.id;
@@ -974,6 +983,21 @@ export function PronunciationLibraryTab({ onAddCard, onShowToast }) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {filteredWords.length > visibleCount && (
+        <div className="flex flex-col items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((n) => n + WORDS_PAGE_SIZE)}
+            className="px-5 py-2.5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            Mostrar mais {Math.min(WORDS_PAGE_SIZE, filteredWords.length - visibleCount)} palavras
+          </button>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            {visibleCount} de {filteredWords.length}
+          </span>
         </div>
       )}
     </motion.div>

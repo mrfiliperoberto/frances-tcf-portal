@@ -132,6 +132,15 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
     [effectiveDay]
   );
 
+  // Faixa de sprints: mantém o sprint ativo visível (centralizado) sem rolar a página
+  const sprintStripRef = useRef(null);
+  useEffect(() => {
+    const strip = sprintStripRef.current;
+    const active = strip?.querySelector('[data-active="true"]');
+    if (!strip || !active) return;
+    strip.scrollLeft = active.offsetLeft - strip.clientWidth / 2 + active.clientWidth / 2;
+  }, [currentSprint?.sprintId]);
+
   // Sempre que o URL do vídeo ou o currentStudyDay mudar, faz o reset de videoError
   useEffect(() => {
     setVideoError(false);
@@ -227,7 +236,7 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
     } catch (err) {
       console.error('Erro ao salvar resumo no IndexedDB:', err);
       if (onShowToast) {
-        onShowToast('Erro ao salvar resumo no IndexedDB.', 'error');
+        onShowToast('Não foi possível salvar o resumo.', 'error');
       }
     } finally {
       setIsSaving(false);
@@ -281,7 +290,7 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
             Daily Cartoon • Sprints de Imersão
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
-            Progressão automática por Sprints de 15 dias consecutivos baseada no seu `currentStudyDay` calculado a partir de `studySessions`.
+            Um desenho por dia, em sprints de 15 dias que sobem de nível conforme você avança.
           </p>
         </div>
 
@@ -327,25 +336,26 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
           >
             {/* Seletor de Sprints e Dias para Navegação / Inspeção */}
             <div className="p-5 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/80 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="space-y-2">
+                <div ref={sprintStripRef} className="relative flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
                   {CARTOON_SPRINTS_SEED.map((sp) => {
                     const isActiveSprint = sp.sprintId === currentSprint.sprintId;
                     return (
                       <button
                         key={sp.sprintId}
                         type="button"
+                        data-active={isActiveSprint}
                         onClick={() => {
                           const firstEp = sp.episodes?.[0];
                           if (firstEp) setSelectedDayOverride(firstEp.day);
                         }}
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                        className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                           isActiveSprint
                             ? 'bg-red-700 text-white shadow-xs'
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                         }`}
                       >
-                        Sprint {sp.sprintId} (Dias {sp.days}) • {sp.level}
+                        Sprint {sp.sprintId} · Dias {String(sp.days).replace(/\s*a\s*/, '–')} · {sp.level}
                       </button>
                     );
                   })}
@@ -357,7 +367,7 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
                     onClick={() => setSelectedDayOverride(null)}
                     className="text-xs font-bold text-red-700 dark:text-red-400 hover:underline cursor-pointer"
                   >
-                    Voltar ao Study Day Oficial (Day {currentStudyDay})
+                    Voltar ao dia de hoje (Day {currentStudyDay})
                   </button>
                 )}
               </div>
@@ -421,7 +431,7 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-mono text-zinc-400 block mb-0.5">
-                    Episódio ID: {currentEpisode.id} • Day {currentEpisode.day}
+                    Episódio do Day {currentEpisode.day}
                   </span>
                   <h3 className="font-display font-bold text-2xl sm:text-3xl text-white">
                     {currentEpisode.title}
@@ -430,7 +440,7 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
 
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-300">
                   <Subtitles className="w-4 h-4 text-red-400" />
-                  Legendas CC Ativadas (cc_load_policy=1)
+                  Legendas em francês ativadas
                 </span>
               </div>
 
