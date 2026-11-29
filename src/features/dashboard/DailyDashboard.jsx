@@ -7,14 +7,12 @@ import {
   BookMarked,
   GraduationCap,
   CheckCircle2,
-  AlertTriangle,
   ArrowRight,
   Sparkles,
   Calendar,
   NotebookPen,
   Award,
   Volume2,
-  X,
   RotateCcw,
   Layers
 } from 'lucide-react';
@@ -28,13 +26,16 @@ import {
   calculateCurrentStudyDay,
   getAllDailyWords,
   getDailyProgress,
-  setDailyPillarCompleted,
   markDailyProgressFinished,
   getDueReviewSummary,
   EMPTY_PILLARS
 } from '../../services/db';
 import { formatDateYYYYMMDD } from '../../services/sm2Algorithm';
 import { playFrench, stopFrench } from '../../services/ttsService';
+import { STUDY_STEPS } from '../../services/studyGate';
+import { StudyProofModal } from './StudyProofModal';
+import { StudyDiary } from './StudyDiary';
+import { EmergencyPassCard } from './EmergencyPassCard';
 
 function toDateKey(dateInput) {
   try {
@@ -129,84 +130,6 @@ function findVideoLessonForDay(studyDay) {
     VIDEO_LESSON_SEED.find((lesson) => Number(lesson.day) === Number(studyDay)) ||
     VIDEO_LESSON_SEED[(Math.max(1, studyDay) - 1) % VIDEO_LESSON_SEED.length] ||
     VIDEO_LESSON_SEED[0]
-  );
-}
-
-/**
- * Modal de Fricção Positiva (<NotebookValidationModal />)
- * Exige a confirmação da anotação física no caderno pessoal de 10 matérias e revisão em voz alta.
- */
-export function NotebookValidationModal({
-  isOpen,
-  pillar,
-  onCancel,
-  onConfirm
-}) {
-  if (!isOpen || !pillar) return null;
-
-  return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.94, y: 12 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.94, y: 12 }}
-          transition={{ duration: 0.2 }}
-          className="relative w-full max-w-lg rounded-3xl bg-zinc-950 border border-amber-500/40 p-6 sm:p-8 text-white shadow-2xl space-y-6"
-        >
-          <button
-            type="button"
-            onClick={onCancel}
-            className="absolute top-5 right-5 p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-900 transition cursor-pointer"
-            aria-label="Fechar modal"
-          >
-            <X className="w-4 h-4" />
-          </button>
-
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-400">
-              <AlertTriangle className="w-6 h-6" />
-            </div>
-
-            <div className="space-y-1.5 pr-6">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-amber-400">
-                <NotebookPen className="w-3.5 h-3.5" />
-                Validação de Caderno Físico • {pillar.badge}
-              </span>
-              <h3 className="font-display font-bold text-xl sm:text-2xl text-white">
-                {pillar.title}
-              </h3>
-              <p className="text-xs text-zinc-400 font-medium">
-                Tópico validado: <span className="text-zinc-200">{pillar.topicTitle}</span>
-              </p>
-            </div>
-          </div>
-
-          <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-100 text-sm sm:text-base leading-relaxed font-medium">
-            ⚠️ Ação Física Requerida: Para consolidar a sua memória, anote este tópico no seu caderno pessoal de 10 matérias. Você já anotou em voz alta?
-          </div>
-
-          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="w-full sm:w-auto px-5 py-3 rounded-2xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs sm:text-sm font-bold uppercase tracking-wider transition cursor-pointer"
-            >
-              Ainda Não
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onConfirm(pillar.id)}
-              className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold uppercase tracking-wider shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition cursor-pointer"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Sim, já anotei</span>
-            </button>
-          </div>
-        </motion.div>
-      </div>
-    </AnimatePresence>
   );
 }
 
@@ -470,28 +393,17 @@ export function DailyDashboard({
     }
   ];
 
+  // Texto que a IA procura na foto do caderno, por etapa
+  const proofTopicHints = {
+    dictionary: wordOfTheDay?.word || wordOfTheDay?.palavra || '',
+    cartoon: cartoonOfTheDay?.title || '',
+    reading: readingBook?.chapterTitle || readingBook?.title || '',
+    videoLesson: videoLessonOfTheDay?.topic || videoLessonOfTheDay?.title || ''
+  };
+
   const handleOpenValidationModal = (pillar) => {
     if (completedPillars[pillar.id]) return;
     setActiveValidationPillar(pillar);
-  };
-
-  const handleConfirmNotebookValidation = async (pillarId) => {
-    setActiveValidationPillar(null);
-    try {
-      const saved = await setDailyPillarCompleted(pillarId, {
-        dateStr: formatDateYYYYMMDD(new Date()),
-        studyDay: currentStudyDay
-      });
-      setTodayProgress(saved);
-      if (onShowToast) {
-        onShowToast('📓 Tópico validado no caderno de 10 matérias!');
-      }
-    } catch (err) {
-      console.error('Erro ao salvar pilar no IndexedDB:', err);
-      if (onShowToast) {
-        onShowToast('Não foi possível salvar o pilar. Tente novamente.', 'error');
-      }
-    }
   };
 
   const handleFinishDaySession = async () => {
@@ -684,10 +596,14 @@ export function DailyDashboard({
           </span>
         </div>
 
+        <EmergencyPassCard allStepsDone={allFourPillarsCompleted} studyDay={currentStudyDay} onShowToast={onShowToast} />
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {pillars.map((pillar) => {
             const IconComponent = pillar.icon;
             const isDone = Boolean(completedPillars[pillar.id]);
+            const stepIndex = STUDY_STEPS.findIndex((step) => step.pillar === pillar.id);
+            const blockedBy = STUDY_STEPS.slice(0, Math.max(0, stepIndex)).find((step) => !completedPillars[step.pillar]);
 
             return (
               <div
@@ -777,16 +693,19 @@ export function DailyDashboard({
 
                   <button
                     type="button"
-                    disabled={isDone}
+                    disabled={isDone || Boolean(blockedBy)}
+                    title={blockedBy ? `Comprove primeiro: ${blockedBy.label}` : undefined}
                     onClick={() => handleOpenValidationModal(pillar)}
                     className={`px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 transition ${
                       isDone
                         ? 'bg-emerald-600 text-white cursor-default shadow-sm'
+                        : blockedBy
+                        ? 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed'
                         : 'bg-red-700 hover:bg-red-600 text-white shadow-md shadow-red-700/20 cursor-pointer'
                     }`}
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{isDone ? 'Concluído' : 'Marcar como Concluído'}</span>
+                    <span>{isDone ? 'Comprovado' : blockedBy ? `🔒 Após ${blockedBy.label}` : 'Comprovar com foto'}</span>
                   </button>
                 </div>
               </div>
@@ -843,12 +762,18 @@ export function DailyDashboard({
         )}
       </section>
 
-      {/* MODAL DE FRICÇÃO POSITIVA (<NotebookValidationModal />) */}
-      <NotebookValidationModal
+      {/* DIÁRIO DE ESTUDOS: fotos do caderno e passes de emergência */}
+      <StudyDiary />
+
+      {/* COMPROVAÇÃO DE ETAPA: foto do caderno + verificação pelo Gemini */}
+      <StudyProofModal
         isOpen={Boolean(activeValidationPillar)}
         pillar={activeValidationPillar}
-        onCancel={() => setActiveValidationPillar(null)}
-        onConfirm={handleConfirmNotebookValidation}
+        topicHint={activeValidationPillar ? proofTopicHints[activeValidationPillar.id] : ''}
+        studyDay={currentStudyDay}
+        onClose={() => setActiveValidationPillar(null)}
+        onAccepted={(progress) => setTodayProgress(progress)}
+        onShowToast={onShowToast}
       />
     </motion.div>
   );

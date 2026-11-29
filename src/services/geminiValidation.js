@@ -274,3 +274,20 @@ export function normalizeTranscript(parsed) {
     end: Math.round((i + 1 < rows.length ? rows[i + 1].start : s.start + 6) * 10) / 10
   }));
 }
+
+/* ---------- Verificação da foto do caderno (trilha diária) ---------- */
+
+/** { handwritten, mentionsTopic, feedback } with booleans coerced and a non-empty feedback. */
+export function normalizeNotebookCheck(parsed) {
+  const obj = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  if (!obj || typeof obj.handwritten === 'undefined') {
+    throw new GeminiResponseError('Verificação da foto em formato inesperado.');
+  }
+  const truthy = (v) => v === true || v === 'true' || v === 1;
+  const feedback = typeof obj.feedback === 'string' && obj.feedback.trim() ? obj.feedback.trim().slice(0, 400) : '';
+  return {
+    handwritten: truthy(obj.handwritten),
+    mentionsTopic: truthy(obj.mentionsTopic),
+    feedback: feedback || (truthy(obj.handwritten) ? 'Anotações manuscritas encontradas.' : 'Não encontrei anotações manuscritas na foto.')
+  };
+}

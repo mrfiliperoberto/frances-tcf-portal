@@ -22,7 +22,8 @@ import {
   AudioWaveform,
   GraduationCap,
   MoreHorizontal,
-  BellRing
+  BellRing,
+  Lock
 } from 'lucide-react';
 import SettingsModal from '../common/SettingsModal';
 import { getGeminiApiKey } from '../../services/geminiService';
@@ -84,7 +85,8 @@ export function Sidebar({
   onTestAudio,
   theme = 'dark',
   onToggleTheme,
-  onShowToast
+  onShowToast,
+  getTabLock = null
 }) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const isKeyConfigured = Boolean(getGeminiApiKey());
@@ -133,6 +135,7 @@ export function Sidebar({
             {group.items.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
+              const lock = getTabLock ? getTabLock(item.id) : { locked: false };
               return (
                 <button
                   key={item.id}
@@ -148,7 +151,9 @@ export function Sidebar({
                     isActive
                       ? 'bg-gray-100 text-gray-900 font-semibold dark:bg-slate-800 dark:text-white'
                       : 'text-gray-700 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
-                  }`}
+                  } ${lock.locked ? 'opacity-60' : ''}`}
+                  title={lock.locked ? lock.reason : undefined}
+                  aria-label={lock.locked ? `${item.label} (bloqueado)` : undefined}
                 >
                   <Icon
                     strokeWidth={isActive ? 2.25 : 1.85}
@@ -157,6 +162,7 @@ export function Sidebar({
                     }`}
                   />
                   <span className="text-sm truncate">{item.label}</span>
+                  {lock.locked && <Lock className="w-3.5 h-3.5 ml-auto shrink-0 text-gray-400 dark:text-slate-500" aria-hidden="true" />}
                 </button>
               );
             })}
@@ -290,6 +296,7 @@ export function Sidebar({
         {mobilePrimaryItems.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
+          const lock = getTabLock ? getTabLock(tab.id) : { locked: false };
           return (
             <button
               key={tab.id}
@@ -302,7 +309,10 @@ export function Sidebar({
                   : 'text-gray-600 hover:bg-gray-100 dark:text-slate-400 dark:hover:bg-slate-800/70'
               }`}
             >
-              <Icon className={`w-4 h-4 mb-0.5 ${isActive ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-slate-400'}`} />
+              <span className="relative">
+                <Icon className={`w-4 h-4 mb-0.5 ${isActive ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-slate-400'} ${lock.locked ? 'opacity-50' : ''}`} />
+                {lock.locked && <Lock className="w-2.5 h-2.5 absolute -top-1 -right-2 text-gray-500 dark:text-slate-400" aria-hidden="true" />}
+              </span>
               <span className="truncate max-w-full">{tab.label}</span>
             </button>
           );

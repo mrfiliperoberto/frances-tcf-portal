@@ -4,6 +4,7 @@ import Sidebar from './components/layout/Sidebar';
 import DailyDashboard from './features/dashboard/DailyDashboard';
 import NewsletterTab from './features/newsletter/NewsletterTab';
 import JobAlertsTab from './features/jobs/JobAlertsTab';
+import { useStudyGate, getTabLock } from './services/studyGate';
 import TodayTab from './features/today/TodayTab';
 import AITutorTab from './features/ai-tutor/AITutorTab';
 import ShadowingStudio from './features/shadowing/ShadowingStudio';
@@ -108,6 +109,29 @@ export function App() {
       setToast(prev => ({ ...prev, isVisible: false }));
     }, 3200);
   }, []);
+
+  // Trilha diária: abas bloqueadas até as etapas do dia serem comprovadas
+  const studyGate = useStudyGate();
+  const lockOf = useCallback(
+    (tabId) => getTabLock(tabId, { pillars: studyGate.pillars, emergencyPassActive: studyGate.emergencyPassActive }),
+    [studyGate.pillars, studyGate.emergencyPassActive]
+  );
+  const navigateTab = useCallback(
+    (tabId) => {
+      const lock = lockOf(tabId);
+      if (studyGate.ready && lock.locked) {
+        showToast(`🔒 ${lock.reason}`, 'error');
+        setActiveTab('dashboard');
+        return;
+      }
+      setActiveTab(tabId);
+    },
+    [lockOf, studyGate.ready, showToast]
+  );
+  // Se a aba atual ficar bloqueada (ex.: virada do dia), volta para o Dashboard
+  useEffect(() => {
+    if (studyGate.ready && lockOf(activeTab).locked) setActiveTab('dashboard');
+  }, [studyGate.ready, lockOf, activeTab]);
 
   const handleToggleTheme = () => {
     setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
@@ -301,7 +325,8 @@ export function App() {
         onOpen={() => setIsMobileSidebarOpen(true)}
         onClose={() => setIsMobileSidebarOpen(false)}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={navigateTab}
+        getTabLock={lockOf}
         streak={state.studyStreak}
         completedLessonsCount={state.completedLessons?.length || 0}
         totalLessons={5}
@@ -319,7 +344,7 @@ export function App() {
           {activeTab === 'dashboard' && (
             <div key="dashboard" id="tab-dashboard">
               <DailyDashboard
-                onNavigateTab={setActiveTab}
+                onNavigateTab={navigateTab}
                 onCompleteDayStreak={handleCompleteDayStreak}
                 onShowToast={showToast}
                 fallbackStreak={state.studyStreak}
@@ -350,7 +375,7 @@ export function App() {
                 onCompleteDayStreak={handleCompleteDayStreak}
                 onRateCard={handleRateCard}
                 onAddCard={handleAddCard}
-                onNavigateTab={setActiveTab}
+                onNavigateTab={navigateTab}
                 onShowToast={showToast}
               />
             </div>
