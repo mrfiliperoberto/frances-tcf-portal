@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import ReactPlayer from 'react-player';
+import { YOUTUBE_PLAYER_CONFIG } from '../../services/youtubeConfig';
 import {
   MonitorPlay,
   Play,
@@ -434,8 +435,7 @@ export function YouTubeCinemaTab({ onAddCard, onShowToast, onCompleteDayStreak }
   const cinemaPlayerConfig = useMemo(
     () => ({
       youtube: {
-        rel: 0,
-        modestbranding: 1,
+        ...YOUTUBE_PLAYER_CONFIG.youtube,
         iv_load_policy: 3
       }
     }),

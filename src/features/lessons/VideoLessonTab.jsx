@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactPlayer from 'react-player';
+import { YOUTUBE_PLAYER_CONFIG } from '../../services/youtubeConfig';
 import {
   CheckCircle2,
   UploadCloud,
@@ -364,12 +365,7 @@ export function VideoLessonTab({ onCompleteDayStreak, onShowToast }) {
               height="100%"
               controls={true}
               onError={() => setVideoError(true)}
-              config={{
-                youtube: {
-                  rel: 0,
-                  modestbranding: 1
-                }
-              }}
+              config={YOUTUBE_PLAYER_CONFIG}
             />
           </div>
         )}
