@@ -769,10 +769,10 @@ export function YouTubeCinemaTab({ onAddCard, onShowToast, onCompleteDayStreak }
                     <div
                       key={item.id}
                       onClick={() => handleSelectCurriculumCard(item)}
-                      className={`group snap-start shrink-0 w-72 sm:w-80 rounded-2xl overflow-hidden border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
+                      className={`card-interactive card-press group snap-start shrink-0 w-72 sm:w-80 rounded-2xl overflow-hidden border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
                         isCurrentVideo
                           ? 'bg-zinc-900 border-red-600 ring-2 ring-red-600/30 shadow-xl shadow-red-600/10'
-                          : 'bg-zinc-900/70 border-zinc-800 hover:border-zinc-600 hover:bg-zinc-900 hover:-translate-y-0.5'
+                          : 'bg-zinc-900/70 border-zinc-800 hover:border-zinc-600 hover:bg-zinc-900'
                       }`}
                     >
                       <div>

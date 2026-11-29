@@ -111,7 +111,7 @@ export function LessonsTab({
       {/* Main Grid: Lessons List + Viewer */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Lesson Modules List */}
-        <div className="space-y-3">
+        <div className="stagger-children space-y-3">
           {filteredLessons.map(lesson => {
             const isDone = completedLessons.includes(lesson.id);
             const isActive = lesson.id === activeLessonId;
@@ -119,7 +119,7 @@ export function LessonsTab({
               <div
                 key={lesson.id}
                 onClick={() => handleSelectLesson(lesson.id)}
-                className={`cursor-pointer p-4 rounded-2xl border transition-all ${
+                className={`card-interactive card-press cursor-pointer p-4 rounded-2xl border transition-all ${
                   isActive
                     ? 'border-rose-500 bg-rose-500/5 dark:bg-rose-500/10 shadow-sm'
                     : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:border-slate-400 dark:hover:border-slate-700'
@@ -309,7 +309,7 @@ export function LessonsTab({
           {CANADA_EXPRESSIONS.map((item, idx) => (
             <div
               key={idx}
-              className="p-4 rounded-xl bg-white/5 backdrop-blur-sm border border-white/10 flex flex-col justify-between space-y-3 hover:border-white/20 transition"
+              className="card-interactive p-4 rounded-xl bg-white/5 backdrop-blur-sm border border-white/10 flex flex-col justify-between space-y-3 hover:border-white/20 transition"
             >
               <div>
                 <div className="flex items-center justify-between">

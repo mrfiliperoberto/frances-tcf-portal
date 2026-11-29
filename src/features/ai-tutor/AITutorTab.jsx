@@ -371,10 +371,10 @@ export function AITutorTab({
                 key={stg.id}
                 id={`stage-btn-${stg.id}`}
                 onClick={() => onSelectStage(stg.id)}
-                className={`text-left p-3.5 rounded-xl border transition-all ${
+                className={`card-interactive text-left p-3.5 rounded-xl border transition-all ${
                   isSelected
                     ? 'border-2 border-rose-500 bg-rose-500/10 shadow-sm'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-slate-400'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-slate-400 dark:hover:border-slate-600'
                 }`}
               >
                 <div className="flex items-center justify-between mb-1">

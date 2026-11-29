@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import Sidebar from './components/layout/Sidebar';
 import DailyDashboard from './features/dashboard/DailyDashboard';
 import NewsletterTab from './features/newsletter/NewsletterTab';
@@ -318,6 +318,7 @@ export function App() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen flex bg-slate-50 text-slate-900 dark:bg-[#080C14] dark:text-slate-100 transition-colors duration-200">
       {/* Sidebar Unificada (100% da Navegação • h-screen) */}
       <Sidebar
@@ -342,7 +343,7 @@ export function App() {
 
         <AnimatePresence mode="wait">
           {activeTab === 'dashboard' && (
-            <div key="dashboard" id="tab-dashboard">
+            <div key="dashboard" id="tab-dashboard" className="tab-stagger">
               <DailyDashboard
                 onNavigateTab={navigateTab}
                 onCompleteDayStreak={handleCompleteDayStreak}
@@ -353,7 +354,7 @@ export function App() {
           )}
 
           {activeTab === 'newsletter' && (
-            <div key="newsletter" id="tab-newsletter">
+            <div key="newsletter" id="tab-newsletter" className="tab-stagger">
               <NewsletterTab
                 onAddCard={handleAddCard}
                 onShowToast={showToast}
@@ -362,13 +363,13 @@ export function App() {
           )}
 
           {activeTab === 'vagas' && (
-            <div key="vagas" id="tab-vagas">
+            <div key="vagas" id="tab-vagas" className="tab-stagger">
               <JobAlertsTab onShowToast={showToast} />
             </div>
           )}
 
           {(activeTab === 'hoje' || activeTab === 'prova-visto') && (
-            <div key={activeTab} id={`tab-${activeTab}`}>
+            <div key={activeTab} id={`tab-${activeTab}`} className="tab-stagger">
               <TodayTab
                 state={state}
                 onToggleDailyStep={handleToggleDailyStep}
@@ -382,7 +383,7 @@ export function App() {
           )}
 
           {activeTab === 'ia' && (
-            <div key="ia" id="tab-ia">
+            <div key="ia" id="tab-ia" className="tab-stagger">
               <AITutorTab
                 currentStage={state.currentAIStage}
                 onSelectStage={handleSelectAIStage}
@@ -394,7 +395,7 @@ export function App() {
           )}
 
           {activeTab === 'shadowing' && (
-            <div key="shadowing" id="tab-shadowing">
+            <div key="shadowing" id="tab-shadowing" className="tab-stagger">
               <ShadowingStudio
                 onSaveErrorToDeck={handleSaveErrorToDeck}
                 onShowToast={showToast}
@@ -403,7 +404,7 @@ export function App() {
           )}
 
           {activeTab === 'dicionario' && (
-            <div key="dicionario" id="tab-dicionario">
+            <div key="dicionario" id="tab-dicionario" className="tab-stagger">
               <DailyDictionaryTab
                 onAddCard={handleAddCard}
                 onShowToast={showToast}
@@ -412,7 +413,7 @@ export function App() {
           )}
 
           {activeTab === 'cartoon' && (
-            <div key="cartoon" id="tab-cartoon">
+            <div key="cartoon" id="tab-cartoon" className="tab-stagger">
               <DailyCartoonTab
                 onShowToast={showToast}
                 onCompleteDayStreak={handleCompleteDayStreak}
@@ -422,7 +423,7 @@ export function App() {
           )}
 
           {activeTab === 'pronuncia' && (
-            <div key="pronuncia" id="tab-pronuncia">
+            <div key="pronuncia" id="tab-pronuncia" className="tab-stagger">
               <PronunciationLibraryTab
                 onAddCard={handleAddCard}
                 onShowToast={showToast}
@@ -431,7 +432,7 @@ export function App() {
           )}
 
           {activeTab === 'leitura' && (
-            <div key="leitura" id="tab-leitura">
+            <div key="leitura" id="tab-leitura" className="tab-stagger">
               <GuidedReadingTab
                 onAddCard={handleAddCard}
                 onShowToast={showToast}
@@ -440,7 +441,7 @@ export function App() {
           )}
 
           {activeTab === 'videoaula' && (
-            <div key="videoaula" id="tab-videoaula">
+            <div key="videoaula" id="tab-videoaula" className="tab-stagger">
               <VideoLessonTab
                 onCompleteDayStreak={handleCompleteDayStreak}
                 onShowToast={showToast}
@@ -450,7 +451,7 @@ export function App() {
           )}
 
           {activeTab === 'cinema' && (
-            <div key="cinema" id="tab-cinema">
+            <div key="cinema" id="tab-cinema" className="tab-stagger">
               <YouTubeCinemaTab
                 onAddCard={handleAddCard}
                 onShowToast={showToast}
@@ -460,7 +461,7 @@ export function App() {
           )}
 
           {activeTab === 'aulas' && (
-            <div key="aulas" id="tab-aulas">
+            <div key="aulas" id="tab-aulas" className="tab-stagger">
               <LessonsTab
                 completedLessons={state.completedLessons}
                 onCompleteLesson={handleCompleteLesson}
@@ -470,7 +471,7 @@ export function App() {
           )}
 
           {(activeTab === 'tcf' || activeTab === 'tcf-info' || activeTab === 'temas') && (
-            <div key={activeTab} id={`tab-${activeTab}`}>
+            <div key={activeTab} id={`tab-${activeTab}`} className="tab-stagger">
               <TCFSimulatorTab
                 initialMode={activeTab === 'temas' ? 'ecrite' : activeTab === 'tcf-info' ? 'co' : 'orale'}
                 history={state.tcfHistory}
@@ -491,6 +492,7 @@ export function App() {
         onClose={() => setToast(prev => ({ ...prev, isVisible: false }))}
       />
     </div>
+    </MotionConfig>
   );
 }
 

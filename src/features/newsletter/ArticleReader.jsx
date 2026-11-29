@@ -337,7 +337,7 @@ export function ArticleReader({ article, nextArticle, onBack, onNext, onAddCard,
                   <div
                     key={`map-${idx}`}
                     onClick={(e) => handlePlaySegmentAudio(seg.fr, e)}
-                    className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 hover:border-red-700/40 transition cursor-pointer flex items-start justify-between gap-3"
+                    className="card-interactive card-press p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 hover:border-red-700/40 dark:hover:border-red-700/40 transition cursor-pointer flex items-start justify-between gap-3"
                   >
                     <div className="space-y-0.5">
                       <p className="font-serif font-semibold text-sm text-slate-900 dark:text-white">
@@ -361,7 +361,7 @@ export function ArticleReader({ article, nextArticle, onBack, onNext, onAddCard,
         <button
           type="button"
           onClick={onBack}
-          className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-red-700/40 transition"
+          className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-red-700/40 dark:hover:border-red-700/40 transition"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar às edições</span>

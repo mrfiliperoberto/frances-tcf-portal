@@ -14,7 +14,8 @@ import {
   Award,
   Volume2,
   RotateCcw,
-  Layers
+  Layers,
+  LockOpen
 } from 'lucide-react';
 import { DAILY_DICTIONARY_SEED } from '../../data/dailyDictionarySeed';
 import { CARTOON_SPRINTS_SEED } from '../../data/cartoonSeed';
@@ -36,6 +37,21 @@ import { STUDY_STEPS } from '../../services/studyGate';
 import { StudyProofModal } from './StudyProofModal';
 import { StudyDiary } from './StudyDiary';
 import { EmergencyPassCard } from './EmergencyPassCard';
+
+/** ✓ que "se desenha" (círculo e depois o traço) quando uma etapa é comprovada. */
+function DrawnCheck({ className = '' }) {
+  const draw = (delay) => ({
+    initial: { pathLength: 0, opacity: 0 },
+    animate: { pathLength: 1, opacity: 1 },
+    transition: { pathLength: { delay, duration: 0.45, ease: 'easeOut' }, opacity: { delay, duration: 0.01 } }
+  });
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <motion.circle cx="12" cy="12" r="10" {...draw(0.2)} />
+      <motion.path d="m9 12 2 2 4-4" {...draw(0.6)} />
+    </svg>
+  );
+}
 
 function toDateKey(dateInput) {
   try {
@@ -234,6 +250,13 @@ export function DailyDashboard({
   const [computedStudyDay, setCurrentStudyDay] = useState(1);
   // Progresso de HOJE persistido no IndexedDB (store dailyProgress) — sobrevive ao F5.
   const [todayProgress, setTodayProgress] = useState(null);
+  // Animação ao comprovar uma etapa: { proven: pilar comprovado, unlocked: próximo pilar liberado }
+  const [stepCelebration, setStepCelebration] = useState(null);
+  useEffect(() => {
+    if (!stepCelebration) return undefined;
+    const timer = setTimeout(() => setStepCelebration(null), 2600);
+    return () => clearTimeout(timer);
+  }, [stepCelebration]);
   const [reviewSummary, setReviewSummary] = useState(null);
   const completedPillars = todayProgress?.pillars || EMPTY_PILLARS;
   const isDayFinished = Boolean(todayProgress?.finishedAt);
@@ -598,20 +621,22 @@ export function DailyDashboard({
 
         <EmergencyPassCard allStepsDone={allFourPillarsCompleted} studyDay={currentStudyDay} onShowToast={onShowToast} />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="stagger-children grid grid-cols-1 md:grid-cols-2 gap-5">
           {pillars.map((pillar) => {
             const IconComponent = pillar.icon;
             const isDone = Boolean(completedPillars[pillar.id]);
             const stepIndex = STUDY_STEPS.findIndex((step) => step.pillar === pillar.id);
             const blockedBy = STUDY_STEPS.slice(0, Math.max(0, stepIndex)).find((step) => !completedPillars[step.pillar]);
+            const justProven = isDone && stepCelebration?.proven === pillar.id;
+            const justUnlocked = !isDone && !blockedBy && stepCelebration?.unlocked === pillar.id;
 
             return (
               <div
                 key={pillar.id}
-                className={`rounded-3xl border p-6 sm:p-7 transition-all flex flex-col justify-between gap-6 ${
+                className={`card-interactive rounded-3xl border p-6 sm:p-7 transition-all flex flex-col justify-between gap-6 ${justProven ? 'step-proven' : ''} ${justUnlocked ? 'step-unlocked' : ''} ${
                   isDone
                     ? 'bg-emerald-950/25 border-emerald-500/50 dark:bg-emerald-950/30 dark:border-emerald-500/50 shadow-lg shadow-emerald-950/20'
-                    : 'bg-white dark:bg-[#111827] border-slate-200/80 dark:border-slate-800/80 hover:border-red-700/50 shadow-xs'
+                    : 'bg-white dark:bg-[#111827] border-slate-200/80 dark:border-slate-800/80 hover:border-red-700/50 dark:hover:border-red-700/50 shadow-xs'
                 }`}
               >
                 <div className="space-y-4">
@@ -623,8 +648,19 @@ export function DailyDashboard({
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                       }`}
                     >
-                      {isDone ? (
+                      {justProven ? (
+                        <DrawnCheck className="w-6 h-6" />
+                      ) : isDone ? (
                         <CheckCircle2 className="w-6 h-6" />
+                      ) : justUnlocked ? (
+                        <motion.span
+                          initial={{ scale: 0.6, rotate: -20, opacity: 0 }}
+                          animate={{ scale: [0.6, 1.25, 1], rotate: [-20, 10, 0], opacity: 1 }}
+                          transition={{ duration: 0.6, delay: 0.35, ease: 'easeOut' }}
+                          className="text-red-600 dark:text-red-400"
+                        >
+                          <LockOpen className="w-6 h-6" />
+                        </motion.span>
                       ) : (
                         <IconComponent className="w-6 h-6" />
                       )}
@@ -637,7 +673,7 @@ export function DailyDashboard({
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                       }`}
                     >
-                      {isDone ? '✓ Anotado no Caderno' : pillar.badge}
+                      {isDone ? '✓ Anotado no Caderno' : justUnlocked ? '🔓 Liberado!' : pillar.badge}
                     </span>
                   </div>
 
@@ -772,7 +808,13 @@ export function DailyDashboard({
         topicHint={activeValidationPillar ? proofTopicHints[activeValidationPillar.id] : ''}
         studyDay={currentStudyDay}
         onClose={() => setActiveValidationPillar(null)}
-        onAccepted={(progress) => setTodayProgress(progress)}
+        onAccepted={(progress) => {
+          setTodayProgress(progress);
+          const provenId = activeValidationPillar?.id;
+          const index = STUDY_STEPS.findIndex((step) => step.pillar === provenId);
+          const next = STUDY_STEPS.slice(index + 1).find((step) => !progress?.pillars?.[step.pillar]);
+          setStepCelebration({ proven: provenId, unlocked: next ? next.pillar : null });
+        }}
         onShowToast={onShowToast}
       />
     </motion.div>
