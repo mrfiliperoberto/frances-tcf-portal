@@ -73,6 +73,17 @@ export const NAVIGATION_GROUPS = [
 /** Ids exibidos na barra inferior do mobile (o restante fica no menu "Mais"). */
 export const MOBILE_PRIMARY_IDS = ['dashboard', 'dicionario', 'hoje', 'tcf'];
 
+// Rótulos curtos para a barra inferior do celular (5 colunas estreitas)
+const MOBILE_SHORT_LABELS = {
+  dicionario: 'Dicionário',
+  cartoon: 'Cartoon',
+  leitura: 'Leitura',
+  videoaula: 'Teoria',
+  tcf: 'TCF',
+  pronuncia: 'Pronúncia',
+  shadowing: 'Shadowing'
+};
+
 export function Sidebar({
   isOpen,
   onOpen,
@@ -249,16 +260,19 @@ export function Sidebar({
         {renderFooter()}
       </aside>
 
-      {/* Botão Flutuante Mobile (substituindo a antiga Navbar no mobile) */}
+      {/* Barra superior mobile: botão do menu com fundo próprio (não cobre o conteúdo) */}
       {onOpen && (
-        <button
-          type="button"
-          onClick={onOpen}
-          className="md:hidden fixed top-3 left-3 z-40 p-2.5 rounded-xl bg-white border border-gray-200 text-gray-800 shadow-md hover:bg-gray-100 dark:bg-[#0D1322] dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors"
-          aria-label="Abrir navegação"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
+        <header className="md:hidden fixed top-0 inset-x-0 z-40 h-12 flex items-center gap-2 px-2 bg-white/95 dark:bg-[#0D1322]/95 backdrop-blur-lg border-b border-gray-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="p-2 rounded-lg text-gray-800 hover:bg-gray-100 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            aria-label="Abrir navegação"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <span className="font-display font-bold text-sm text-gray-900 dark:text-white truncate">Do Zero ao Canadá</span>
+        </header>
       )}
 
       {/* Mobile Drawer (Slide-over h-screen) */}
@@ -313,7 +327,7 @@ export function Sidebar({
                 <Icon className={`w-4 h-4 mb-0.5 ${isActive ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-slate-400'} ${lock.locked ? 'opacity-50' : ''}`} />
                 {lock.locked && <Lock className="w-2.5 h-2.5 absolute -top-1 -right-2 text-gray-500 dark:text-slate-400" aria-hidden="true" />}
               </span>
-              <span className="truncate max-w-full">{tab.label}</span>
+              <span className="truncate max-w-full">{MOBILE_SHORT_LABELS[tab.id] || tab.label}</span>
             </button>
           );
         })}

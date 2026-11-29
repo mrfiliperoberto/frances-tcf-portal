@@ -66,7 +66,7 @@ export function GuidedReadingTab({ onAddCard, onShowToast }) {
       setIsChapterCompleted(nextState);
       if (onShowToast && nextState) {
         onShowToast(
-          `📖 Parabéns! "${LE_PETIT_PRINCE_BOOK.chapterTitle}" concluído no IndexedDB!`,
+          `📖 Parabéns! "${LE_PETIT_PRINCE_BOOK.chapterTitle}" concluído!`,
           'success'
         );
       }
@@ -100,7 +100,7 @@ export function GuidedReadingTab({ onAddCard, onShowToast }) {
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest bg-red-700/10 text-red-700 dark:text-red-400 border border-red-700/20 flex items-center gap-1.5">
               <BookOpen className="w-3.5 h-3.5" />
-              Leitura Guiada Interativa • Hover + TTS (fr-CA)
+              Leitura Guiada Interativa • Tradução + Áudio (fr-CA)
             </span>
             {isChapterCompleted && (
               <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
@@ -119,7 +119,7 @@ export function GuidedReadingTab({ onAddCard, onShowToast }) {
         </div>
 
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md">
-          Passe o rato sobre qualquer frase em francês para exibir a tradução instantânea em um Tooltip flutuante e ouvir a leitura neural com sotaque do Québec (`fr-CA`).
+          Passe o mouse (ou toque) sobre qualquer frase em francês para ver a tradução e ouvir a leitura com sotaque do Québec.
         </p>
       </header>
 
@@ -143,7 +143,7 @@ export function GuidedReadingTab({ onAddCard, onShowToast }) {
 
           {/* Aviso de interação (Hover para traduzir + Clique para ouvir a pronúncia) */}
           <div className="px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs sm:text-sm font-medium flex items-center gap-2">
-            <span>💡 Passe o rato para traduzir, clique na frase para ouvir a pronúncia.</span>
+            <span>💡 Passe o mouse (ou toque) para traduzir; clique na frase para ouvir a pronúncia.</span>
           </div>
 
           {/* Renderização através de .map() de { id, french, translation } em <span> inline */}
@@ -214,7 +214,7 @@ export function GuidedReadingTab({ onAddCard, onShowToast }) {
                 Leitor Neural Québec (fr-CA)
               </span>
               <span className="text-xs font-mono text-zinc-400">
-                {hoveredItem ? `Frase #${hoveredItem.id}` : 'Hover Ativo'}
+                {hoveredItem ? `Frase #${hoveredItem.id}` : 'Tradução ativa'}
               </span>
             </div>
 
@@ -278,7 +278,7 @@ export function GuidedReadingTab({ onAddCard, onShowToast }) {
               <CheckCircle2 className="w-4 h-4" />
               <span>
                 {isChapterCompleted
-                  ? 'Capítulo Concluído no IndexedDB ✓'
+                  ? 'Capítulo concluído ✓'
                   : 'Concluir Capítulo'}
               </span>
             </button>

@@ -389,7 +389,7 @@ export function ShadowingStudio({ onSaveErrorToDeck, onShowToast }) {
               </div>
 
               {/* Tradução abaixo */}
-              <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+              <div className="pt-2 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                 <p className="text-xs sm:text-sm text-slate-300 italic">
                   🇧🇷 "{currentSentence.portuguese}"
                 </p>

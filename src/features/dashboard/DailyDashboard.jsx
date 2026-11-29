@@ -371,7 +371,7 @@ export function DailyDashboard({
       topicTitle: `${readingBook?.chapterTitle || 'Chapitre I'} — ${
         readingBook?.author || 'Antoine de Saint-Exupéry'
       }`,
-      subtitle: '💡 Passe o rato para traduzir, clique na frase para ouvir a pronúncia.',
+      subtitle: '💡 Passe o mouse (ou toque) para traduzir; clique na frase para ouvir a pronúncia.',
       notebookSubject: 'Matéria 3 • Literatura & Estruturas Narrativas',
       tabId: 'leitura',
       ctaLabel: 'Abrir Leitura Guiada',
@@ -441,7 +441,7 @@ export function DailyDashboard({
     } catch (err) {
       console.error('Erro ao encerrar sessão do dia no IndexedDB:', err);
       if (onShowToast) {
-        onShowToast('Erro ao gravar sessão no IndexedDB.', 'error');
+        onShowToast('Não foi possível salvar a sessão.', 'error');
       }
     } finally {
       setIsFinishingDay(false);
@@ -556,7 +556,7 @@ export function DailyDashboard({
                     🎉 Félicitations, Filipe ! Missão Diária Concluída
                   </span>
                   <h2 className="font-display font-bold text-2xl sm:text-3xl text-white">
-                    Sessão Registrada no IndexedDB & Ofensiva Incrementada!
+                    Sessão registrada e ofensiva atualizada!
                   </h2>
                   <p className="text-xs sm:text-sm text-emerald-50">
                     Os 4 pilares e suas anotações manuscritas no caderno de 10 matérias foram consolidados. O <strong>Jour {computedStudyDay}</strong> começa amanhã!
@@ -745,7 +745,7 @@ export function DailyDashboard({
             >
               <span>
                 {isFinishingDay
-                  ? 'Gravando Sessão no IndexedDB...'
+                  ? 'Salvando a sessão...'
                   : '🚀 Encerrar Sessão do Dia'}
               </span>
             </button>

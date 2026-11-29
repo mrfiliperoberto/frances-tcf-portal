@@ -114,6 +114,14 @@ export function VideoLessonTab({ onCompleteDayStreak, onShowToast, onAddCard }) 
     lessons[0] ||
     VIDEO_LESSON_SEED[0];
 
+  // Aulas próximas da selecionada, em ordem de dia (faixa rolável do cabeçalho)
+  const sortedLessons = [...lessons].sort(
+    (a, b) => (Number(a.day) || 1) - (Number(b.day) || 1) || String(a.level).localeCompare(String(b.level))
+  );
+  const selectedIndex = Math.max(0, sortedLessons.findIndex((l) => String(l.id) === String(currentLesson?.id)));
+  const windowStart = Math.max(0, Math.min(selectedIndex - 3, sortedLessons.length - 12));
+  const nearbyLessons = sortedLessons.slice(windowStart, windowStart + 12);
+
   // Sempre que o URL do vídeo ou o currentStudyDay mudar, faz o reset de videoError
   useEffect(() => {
     setVideoError(false);
@@ -250,7 +258,7 @@ export function VideoLessonTab({ onCompleteDayStreak, onShowToast, onAddCard }) 
     } catch (err) {
       console.error('Erro ao salvar sessão em studySessions:', err);
       if (onShowToast) {
-        onShowToast('Erro ao salvar sessão no IndexedDB.', 'error');
+        onShowToast('Não foi possível salvar a sessão.', 'error');
       }
     } finally {
       setIsSaving(false);
@@ -277,7 +285,7 @@ export function VideoLessonTab({ onCompleteDayStreak, onShowToast, onAddCard }) 
       className="space-y-8 font-sans"
     >
       {/* CABEÇALHO EDITORIAL DA ABA VIDEOAULA E FECHAMENTO */}
-      <header className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/80 shadow-xs flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+      <header className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/80 shadow-xs space-y-5">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest bg-red-700/10 text-red-700 dark:text-red-400 border border-red-700/20 flex items-center gap-1.5">
@@ -293,29 +301,29 @@ export function VideoLessonTab({ onCompleteDayStreak, onShowToast, onAddCard }) 
             Teoria em Vídeo
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
-            Assista à aula técnica do dia, tome notas à mão em seu caderno físico e anexe o registro fotográfico para selar sua missão diária no IndexedDB.
+            Assista à aula técnica do dia, tome notas à mão no seu caderno e anexe a foto das anotações para encerrar a sessão.
           </p>
         </div>
 
         {/* Seletor de Aulas da Store videoLessons */}
-        <div className="flex flex-wrap items-center gap-2 max-h-32 overflow-y-auto">
-          {lessons.slice(0, 15).map((lesson) => {
+        <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1 snap-x">
+          {nearbyLessons.map((lesson) => {
             const isSelected = String(lesson.id) === String(currentLesson.id);
             return (
               <button
                 key={lesson.id}
                 type="button"
                 onClick={() => setSelectedLessonId(lesson.id)}
-                className={`px-3.5 py-2 rounded-2xl border text-xs font-medium transition-all cursor-pointer ${
+                className={`shrink-0 snap-start max-w-[18rem] text-left px-3.5 py-2 rounded-2xl border text-xs font-medium transition-all cursor-pointer ${
                   isSelected
                     ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white font-semibold shadow-sm'
                     : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
-                <span className="font-mono text-[10px] mr-1.5 opacity-75">
-                  [Jour {lesson.day || 1} • {lesson.level}]
+                <span className="block font-mono text-[10px] opacity-75">
+                  Jour {lesson.day || 1} • {lesson.level}
                 </span>
-                <span className="font-display">{lesson.title}</span>
+                <span className="block font-display truncate">{lesson.title}</span>
               </button>
             );
           })}
@@ -414,7 +422,7 @@ export function VideoLessonTab({ onCompleteDayStreak, onShowToast, onAddCard }) 
               </div>
               <div>
                 <span className="text-xs font-bold uppercase tracking-widest text-emerald-100 block">
-                  Check-in Analógico Confirmado no IndexedDB
+                  Check-in analógico confirmado
                 </span>
                 <h3 className="font-display font-bold text-2xl sm:text-3xl">
                   Missão Cumprida! Seu progresso foi salvo.
@@ -510,7 +518,7 @@ export function VideoLessonTab({ onCompleteDayStreak, onShowToast, onAddCard }) 
                   Arraste a foto do seu caderno aqui ou clique para selecionar
                 </p>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                  Suporta JPG, PNG ou WEBP • Convertido localmente em Base64 (DataURL) via FileReader
+                  JPG, PNG ou WEBP • a foto fica salva só neste aparelho
                 </p>
               </div>
             </div>
@@ -551,7 +559,7 @@ export function VideoLessonTab({ onCompleteDayStreak, onShowToast, onAddCard }) 
               </h3>
             </div>
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              Armazenado localmente no IndexedDB
+              Salvo neste aparelho
             </span>
           </div>
 
