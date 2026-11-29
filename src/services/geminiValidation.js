@@ -218,3 +218,59 @@ export function normalizeShadowing(parsed) {
     rhythmTip: str(o.rhythmTip)
   };
 }
+
+/* ---------- Transcrição de vídeo (painel lateral) ---------- */
+
+export const MAX_TRANSCRIPT_SEGMENTS = 3000;
+
+/** Seconds from a number or a "m:ss" / "h:mm:ss" / "mm:ss.s" string, else NaN. */
+export function parseTimestamp(value) {
+  if (typeof value === 'number') return value;
+  const text = String(value ?? '').trim();
+  if (/^\d+(\.\d+)?$/.test(text)) return Number(text);
+  const parts = text.split(':').map((p) => Number(p));
+  if (parts.length < 2 || parts.length > 3 || parts.some((n) => !Number.isFinite(n) || n < 0)) return NaN;
+  return parts.reduce((total, n) => total * 60 + n, 0);
+}
+
+/**
+ * Pulls complete segment objects out of a truncated JSON answer (long videos can hit the output
+ * limit). Returns [] when nothing usable is found.
+ */
+export function salvageTranscriptSegments(rawText) {
+  const objects = String(rawText || '').match(/\{[^{}]*"fr"\s*:\s*"(?:[^"\\]|\\.)*"[^{}]*\}/g) || [];
+  return objects
+    .map((chunk) => {
+      try {
+        return JSON.parse(chunk);
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
+}
+
+/**
+ * Normalizes Gemini's transcript into [{ start, end, fr, pt }] sorted by start (seconds).
+ * Accepts { segments: [...] } or a bare array; segment keys start|time|t, fr|text, pt|translation.
+ */
+export function normalizeTranscript(parsed) {
+  const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.segments) ? parsed.segments : null;
+  if (!list) throw new GeminiResponseError('Transcrição em formato inesperado (sem "segments").');
+  const rows = list
+    .map((s) => ({
+      start: parseTimestamp(s?.start ?? s?.time ?? s?.t),
+      fr: typeof (s?.fr ?? s?.text) === 'string' ? (s.fr ?? s.text).replace(/\s+/g, ' ').trim() : '',
+      pt: typeof (s?.pt ?? s?.translation) === 'string' ? (s.pt ?? s.translation).replace(/\s+/g, ' ').trim() : ''
+    }))
+    .filter((s) => Number.isFinite(s.start) && s.start >= 0 && s.fr)
+    .sort((a, b) => a.start - b.start)
+    .filter((s, i, arr) => i === 0 || !(s.start === arr[i - 1].start && s.fr === arr[i - 1].fr))
+    .slice(0, MAX_TRANSCRIPT_SEGMENTS);
+  if (rows.length === 0) throw new GeminiResponseError('A transcrição veio vazia (o vídeo tem fala?).');
+  return rows.map((s, i) => ({
+    ...s,
+    start: Math.round(s.start * 10) / 10,
+    end: Math.round((i + 1 < rows.length ? rows[i + 1].start : s.start + 6) * 10) / 10
+  }));
+}
