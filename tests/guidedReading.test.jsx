@@ -1,20 +1,22 @@
 import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { LIBRARY_BOOKS, countSentences, getBook } from '../src/data/library/index.js';
+import { LIBRARY_BOOKS, countSentences, getBook, loadFullBook, chapterLength, FIRST_BOOK_ID } from '../src/data/library/index.js';
 import {
   emptyReading,
   bookStatus,
   bookProgressPercent,
   resumePosition,
-  shelf
+  shelf,
+  isBookLocked
 } from '../src/services/readingProgress.js';
 import { toParagraphs } from '../src/features/literature/BookReader.jsx';
 
 describe('library data', () => {
-  it('has the 4 books with unique, stable ids and unique chapter/sentence ids', () => {
+  it('has the 4 books with unique, stable ids and unique chapter/sentence ids', async () => {
     expect(LIBRARY_BOOKS.map((b) => b.id)).toEqual(['le-petit-prince', 'petit-chaperon-rouge', 'fables-la-fontaine', 'maria-chapdelaine']);
-    for (const book of LIBRARY_BOOKS) {
+    for (const meta of LIBRARY_BOOKS) {
+      const book = await loadFullBook(meta);
       expect(new Set(book.chapters.map((c) => c.id)).size, book.id).toBe(book.chapters.length);
       for (const ch of book.chapters) {
         expect(ch.sentences.length, `${book.id}/${ch.id}`).toBeGreaterThan(0);
@@ -111,21 +113,22 @@ describe('UI (SSR)', () => {
   it('the library shows covers, filters and the progress of each book', async () => {
     const { GuidedReadingTab } = await import('../src/features/literature/GuidedReadingTab.jsx');
     const progress = {
-      'fables-la-fontaine': { ...emptyReading('fables-la-fontaine'), openedAt: 'a', lastReadAt: '2026-11-28T10:00:00Z', chapterId: 'cigale', sentenceIndex: 2 }
+      'le-petit-prince': { ...emptyReading('le-petit-prince'), openedAt: 'a', lastReadAt: '2026-11-28T10:00:00Z', chapterId: 'chapitre-2', sentenceIndex: 10 }
     };
     const html = renderToString(<GuidedReadingTab initialProgress={progress} />);
     expect(html).toContain('Biblioteca');
     for (const label of ['Todos', 'Lendo', 'Não lidos', 'Lidos']) expect(html).toContain(label);
     expect(html).toContain('Continuar lendo');
-    expect(html).toContain('10<!-- -->%');
-    expect(html).toContain('NOVO');
+    expect(html).toContain('Le Petit Prince');
+    expect(html).toContain('para liberar os outros livros');
+    expect(html).toContain('Maria Chapdelaine (bloqueado)');
     expect(html).toContain('Maria Chapdelaine');
     expect(html).toContain('4<!-- --> <!-- -->livros');
   });
 
   it('an open book renders the paper page, the drop cap and the source', async () => {
     const { GuidedReadingTab } = await import('../src/features/literature/GuidedReadingTab.jsx');
-    const html = renderToString(<GuidedReadingTab initialProgress={{}} initialBookId="fables-la-fontaine" />);
+    const html = renderToString(<GuidedReadingTab initialProgress={{}} initialBook={getBook('fables-la-fontaine')} />);
     expect(html).toContain('paper-page');
     expect(html).toContain('drop-cap');
     expect(html).toContain('La Cigale et la Fourmi');
@@ -133,5 +136,58 @@ describe('UI (SSR)', () => {
     expect(html).toContain('Concluir capítulo');
     expect(html).toContain('Próximo: <!-- -->Le Corbeau et le Renard');
     expect(html).toContain('fr.wikisource.org');
+  });
+});
+
+describe('Le Petit Prince (livro inteiro)', () => {
+  it('has the dedication + 27 chapters, 1511 sentences, all translated, matching the shelf metadata', async () => {
+    const meta = getBook(FIRST_BOOK_ID);
+    const book = await loadFullBook(meta);
+    expect(book.chapters).toHaveLength(28);
+    expect(book.chapters[0].id).toBe('dedicace');
+    expect(book.chapters.at(-1).title).toBe('Chapitre XXVII');
+    expect(countSentences(book)).toBe(1511);
+    expect(book.chapters.map(chapterLength)).toEqual(meta.chapters.map((c) => c.count));
+    for (const ch of book.chapters) for (const s of ch.sentences) {
+      expect(s.fr.trim(), `${ch.id}#${s.id}`).toBeTruthy();
+      expect(s.pt.trim(), `${ch.id}#${s.id}`).toBeTruthy();
+    }
+  });
+
+  it('keeps famous lines intact and has no words broken by the PDF extraction', async () => {
+    const book = await loadFullBook(getBook(FIRST_BOOK_ID));
+    const all = book.chapters.flatMap((c) => c.sentences);
+    const text = all.map((s) => s.fr).join(' ');
+    expect(text).toContain('L’essentiel est invisible pour les yeux.');
+    expect(text).toContain('S’il vous plaît… dessine-moi un mouton !');
+    expect(text).toContain('demi-confidence');
+    expect(text).not.toMatch(/demiconfidence|luimême|vingtdeux|vingthuit|làdedans|n’y at-il/);
+    expect(all.find((s) => s.fr === 'L’essentiel est invisible pour les yeux.').pt).toBe('O essencial é invisível aos olhos.');
+  });
+
+  it('the shelf knows its size without loading the text', () => {
+    const meta = getBook(FIRST_BOOK_ID);
+    expect(meta.chapters[0].sentences).toBeUndefined();
+    expect(countSentences(meta)).toBe(1511);
+    expect(bookProgressPercent(meta, { ...emptyReading(meta.id), completedChapters: meta.chapters.map((c) => c.id) })).toBe(100);
+  });
+});
+
+describe('lock: the other books wait for Le Petit Prince', () => {
+  const allChapters = getBook(FIRST_BOOK_ID).chapters.map((c) => c.id);
+
+  it('Le Petit Prince is never locked; the others unlock only when it is finished', () => {
+    const fables = getBook('fables-la-fontaine');
+    expect(isBookLocked(getBook(FIRST_BOOK_ID), {})).toBe(false);
+    expect(isBookLocked(fables, {})).toBe(true);
+    const almost = { [FIRST_BOOK_ID]: { ...emptyReading(FIRST_BOOK_ID), openedAt: 'a', completedChapters: allChapters.slice(0, -1) } };
+    expect(isBookLocked(fables, almost)).toBe(true);
+    const done = { [FIRST_BOOK_ID]: { ...emptyReading(FIRST_BOOK_ID), openedAt: 'a', completedChapters: allChapters } };
+    expect(isBookLocked(fables, done)).toBe(false);
+  });
+
+  it('the shelf marks locked books', () => {
+    const items = shelf(LIBRARY_BOOKS, {});
+    expect(items.filter((i) => i.locked).map((i) => i.book.id).sort()).toEqual(['fables-la-fontaine', 'maria-chapdelaine', 'petit-chaperon-rouge']);
   });
 });

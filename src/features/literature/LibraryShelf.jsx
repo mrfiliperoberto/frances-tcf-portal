@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Search, BookOpen, ArrowRight } from 'lucide-react';
-import { LIBRARY_BOOKS } from '../../data/library';
+import { Search, BookOpen, ArrowRight, Lock } from 'lucide-react';
+import { LIBRARY_BOOKS, getBook, FIRST_BOOK_ID } from '../../data/library';
 import { READING_FILTERS, shelf } from '../../services/readingProgress';
 import { BookCover } from './BookCover';
 
@@ -18,14 +18,14 @@ function ProgressLine({ status, percent }) {
 }
 
 /** Estante da Leitura Guiada: capas com o progresso de cada livro, filtros, busca e "continuar lendo". */
-export function LibraryShelf({ progressById, onOpenBook }) {
+export function LibraryShelf({ progressById, onOpenBook, onLockedClick }) {
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('recent');
 
   const items = useMemo(() => shelf(LIBRARY_BOOKS, progressById, { filter, query, sort }), [progressById, filter, query, sort]);
   const continueItem = useMemo(
-    () => shelf(LIBRARY_BOOKS, progressById, { filter: 'reading' }).find((i) => i.record?.lastReadAt && !i.record.lastReadAt.startsWith('1970')),
+    () => shelf(LIBRARY_BOOKS, progressById, { filter: 'reading' }).find((i) => !i.locked && i.record?.lastReadAt && !i.record.lastReadAt.startsWith('1970')),
     [progressById]
   );
 
@@ -95,22 +95,43 @@ export function LibraryShelf({ progressById, onOpenBook }) {
 
       <p className="text-xs text-slate-500 dark:text-slate-400">{items.length} {items.length === 1 ? 'livro' : 'livros'}</p>
 
+      {items.some((i) => i.locked) && (
+        <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+          <Lock className="w-4 h-4 shrink-0 text-amber-600" />
+          Leia <strong className="font-display">{getBook(FIRST_BOOK_ID).title}</strong> até o fim para liberar os outros livros.
+        </p>
+      )}
+
       {items.length === 0 ? (
         <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">Nenhum livro com esses filtros.</p>
       ) : (
         <ul className="stagger-children grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-5 gap-y-7">
-          {items.map(({ book, status, percent }) => (
+          {items.map(({ book, status, percent, locked }) => (
             <li key={book.id} className="space-y-2">
               <button
                 type="button"
-                onClick={() => onOpenBook(book.id)}
-                className="card-interactive card-press block w-full rounded-r-xl cursor-pointer"
-                aria-label={`Abrir ${book.title}`}
+                onClick={() => (locked ? onLockedClick?.(book) : onOpenBook(book.id))}
+                className={`card-interactive card-press relative block w-full rounded-r-xl cursor-pointer ${locked ? 'cursor-not-allowed' : ''}`}
+                aria-label={locked ? `${book.title} (bloqueado)` : `Abrir ${book.title}`}
+                title={locked ? `Termine ${getBook(FIRST_BOOK_ID).title} para liberar` : undefined}
               >
-                <BookCover book={book} badge={status === 'unread' ? 'NOVO' : null} />
+                <BookCover book={book} badge={!locked && status === 'unread' ? 'NOVO' : null} className={locked ? 'grayscale-[60%] opacity-70' : ''} />
+                {locked && (
+                  <span className="absolute top-2 right-2">
+                    <span className="flex p-2 rounded-full bg-black/65 text-white shadow-lg">
+                      <Lock className="w-4 h-4" />
+                    </span>
+                  </span>
+                )}
               </button>
               <div className="space-y-1">
-                <ProgressLine status={status} percent={percent} />
+                {locked ? (
+                  <span className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    <Lock className="w-3 h-3" /> Bloqueado
+                  </span>
+                ) : (
+                  <ProgressLine status={status} percent={percent} />
+                )}
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {book.level} · {book.chapters.length} {book.chapters.length === 1 ? 'capítulo' : 'capítulos'}
                 </p>
