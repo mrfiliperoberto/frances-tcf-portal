@@ -32,7 +32,8 @@ import {
   normalizeReadingQuestion,
   normalizeShadowing,
   normalizeTranscript,
-  salvageTranscriptSegments
+  salvageTranscriptSegments,
+  normalizeNotebookCheck
 } from './geminiValidation';
 
 export { GeminiResponseError };
@@ -1152,5 +1153,53 @@ Responda apenas com JSON: {"segments":[{"start":0,"fr":"...","pt":"..."}]}`;
     if (salvaged.length === 0) throw err;
     return { segments: normalizeTranscript(salvaged), truncated: true };
   }
+}
+
+/**
+ * Confere a foto do caderno enviada como comprovação de uma etapa da trilha diária:
+ * há anotações MANUSCRITAS? O tema do dia aparece? Retorna { handwritten, mentionsTopic, feedback }.
+ * Lança erro se não houver chave (o chamador decide aceitar sem verificação).
+ */
+export async function verifyNotebookPhoto({ base64Jpeg, stepLabel, topicHint = '' }) {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) throw new Error('Sem chave do Gemini.');
+  if (!base64Jpeg) throw new Error('Foto ausente.');
+
+  const instruction = `Você confere a comprovação de estudo de um aluno brasileiro de francês.
+Ele enviou a foto do caderno referente à etapa "${stepLabel}". Tema do dia: "${topicHint}".
+Responda SOMENTE com JSON {"handwritten": boolean, "mentionsTopic": boolean, "feedback": string}:
+- "handwritten": true apenas se a foto mostra anotações ESCRITAS À MÃO em papel (caderno/folha). Tela, texto impresso, foto de outra coisa ou página em branco = false.
+- "mentionsTopic": true se dá para ler algo relacionado ao tema do dia (a palavra, o título ou o assunto, mesmo em francês).
+- "feedback": 1 frase curta e gentil em português explicando o resultado.`;
+
+  const res = await callGeminiApi(
+    {
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType: 'image/jpeg', data: base64Jpeg } },
+            { text: 'Verifique esta foto do caderno.' }
+          ]
+        }
+      ],
+      systemInstruction: { parts: [{ text: instruction }] },
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0,
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            handwritten: { type: 'BOOLEAN' },
+            mentionsTopic: { type: 'BOOLEAN' },
+            feedback: { type: 'STRING' }
+          },
+          required: ['handwritten', 'mentionsTopic', 'feedback']
+        }
+      }
+    },
+    apiKey
+  );
+  return parseStructured(res, normalizeNotebookCheck);
 }
 
