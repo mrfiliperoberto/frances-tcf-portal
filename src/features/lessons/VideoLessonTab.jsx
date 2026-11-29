@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactPlayer from 'react-player';
-import { YOUTUBE_PLAYER_CONFIG } from '../../services/youtubeConfig';
+import { YOUTUBE_PLAYER_CONFIG, seekPlayer, readPlayerTime } from '../../services/youtubeConfig';
+import { TranscriptPanel } from '../video/TranscriptPanel';
 import {
   CheckCircle2,
   UploadCloud,
@@ -52,7 +53,7 @@ function formatSessionDate(isoString) {
   }
 }
 
-export function VideoLessonTab({ onCompleteDayStreak, onShowToast }) {
+export function VideoLessonTab({ onCompleteDayStreak, onShowToast, onAddCard }) {
   const [lessons, setLessons] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [currentStudyDay, setCurrentStudyDay] = useState(1);
@@ -66,6 +67,13 @@ export function VideoLessonTab({ onCompleteDayStreak, onShowToast }) {
   const [videoError, setVideoError] = useState(false);
 
   const fileInputRef = useRef(null);
+  // Player + tempo atual para o painel de transcrição sincronizado
+  const playerRef = useRef(null);
+  const [playerTime, setPlayerTime] = useState(0);
+  const handleTimeUpdate = useCallback((event) => {
+    const t = readPlayerTime(event);
+    if (typeof t === 'number') setPlayerTime((prev) => (Math.abs(prev - t) >= 0.5 ? t : prev));
+  }, []);
 
   const loadLessonData = useCallback(async () => {
     try {
@@ -333,42 +341,56 @@ export function VideoLessonTab({ onCompleteDayStreak, onShowToast }) {
           </div>
         </div>
 
-        {videoError ? (
-          <div className="aspect-video w-full rounded-2xl bg-zinc-900 border-2 border-dashed border-amber-500/40 p-6 sm:p-10 flex flex-col items-center justify-center text-center gap-4 shadow-2xl">
-            <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
-              <VideoOff className="w-8 h-8" />
-            </div>
+        {/* Vídeo + painel de transcrição sincronizada (ao lado em telas largas) */}
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+          <div className="xl:col-span-2">
+            {videoError ? (
+              <div className="aspect-video w-full rounded-2xl bg-zinc-900 border-2 border-dashed border-amber-500/40 p-6 sm:p-10 flex flex-col items-center justify-center text-center gap-4 shadow-2xl">
+                <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                  <VideoOff className="w-8 h-8" />
+                </div>
 
-            <div className="space-y-2 max-w-lg">
-              <p className="font-display font-bold text-lg sm:text-xl text-white leading-snug">
-                ⚠️ Erro de Reprodução: Este vídeo está privado, indisponível ou a sua ligação falhou.
-              </p>
-            </div>
+                <div className="space-y-2 max-w-lg">
+                  <p className="font-display font-bold text-lg sm:text-xl text-white leading-snug">
+                    ⚠️ Erro de Reprodução: Este vídeo está privado, indisponível ou a sua ligação falhou.
+                  </p>
+                </div>
 
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={handleSkipAndCompleteLesson}
-              className="mt-1 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-emerald-600/25 transition flex items-center gap-2 cursor-pointer"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Marcar como Visto e Avançar</span>
-            </button>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={handleSkipAndCompleteLesson}
+                  className="mt-1 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-emerald-600/25 transition flex items-center gap-2 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Marcar como Visto e Avançar</span>
+                </button>
+              </div>
+            ) : (
+              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black border border-zinc-800 shadow-2xl">
+                <ReactPlayer
+                  ref={playerRef}
+                  onTimeUpdate={handleTimeUpdate}
+                  key={youtubeId}
+                  src={videoWatchUrl}
+                  url={videoWatchUrl}
+                  width="100%"
+                  height="100%"
+                  controls={true}
+                  onError={() => setVideoError(true)}
+                  config={YOUTUBE_PLAYER_CONFIG}
+                />
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black border border-zinc-800 shadow-2xl">
-            <ReactPlayer
-              key={youtubeId}
-              src={videoWatchUrl}
-              url={videoWatchUrl}
-              width="100%"
-              height="100%"
-              controls={true}
-              onError={() => setVideoError(true)}
-              config={YOUTUBE_PLAYER_CONFIG}
-            />
-          </div>
-        )}
+          <TranscriptPanel
+            videoUrl={videoWatchUrl}
+            currentTime={playerTime}
+            onSeek={(seconds) => seekPlayer(playerRef.current, seconds)}
+            onAddCard={onAddCard}
+            onShowToast={onShowToast}
+          />
+        </div>
 
         {currentLesson.summary && (
           <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
