@@ -30,7 +30,9 @@ import {
   normalizeTCFWritten,
   normalizeListeningQuestion,
   normalizeReadingQuestion,
-  normalizeShadowing
+  normalizeShadowing,
+  normalizeTranscript,
+  salvageTranscriptSegments
 } from './geminiValidation';
 
 export { GeminiResponseError };
@@ -1086,3 +1088,69 @@ REGRAS CRÍTICAS E OBRIGATÓRIAS:
     throw err;
   }
 }
+
+/**
+ * Transcreve a fala de um vídeo PÚBLICO do YouTube (o Gemini aceita a URL diretamente) em trechos
+ * com horário, em francês e com tradução para o português do Brasil.
+ * - Só o áudio importa: poucos quadros por segundo e resolução baixa reduzem o consumo.
+ * - Resposta longa cortada pelo limite de saída: aproveita os trechos completos.
+ * Retorna { segments: [{ start, end, fr, pt }], truncated }.
+ */
+export const TRANSCRIPT_FPS = 0.2;
+
+export async function transcribeYouTubeVideo({ videoUrl }) {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    throw new Error('Configure sua chave do Gemini (⚙️ Configurações) para gerar a transcrição.');
+  }
+  if (!/^https:\/\/(www\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}/.test(String(videoUrl || ''))) {
+    throw new Error('URL de vídeo do YouTube inválida.');
+  }
+
+  const instruction = `Você transcreve vídeos para um aluno brasileiro de francês.
+Transcreva FIELMENTE e POR INTEIRO tudo o que é falado no vídeo, do início ao fim, sem resumir e sem pular trechos.
+Regras:
+1. Divida a fala em trechos curtos (uma frase ou no máximo ~15 palavras), em ordem cronológica.
+2. "start" = segundo exato (número) em que o trecho começa a ser falado, contado desde o início do vídeo.
+3. "fr" = o texto falado, no idioma original (normalmente francês), com pontuação.
+4. "pt" = tradução natural para o português do Brasil.
+5. Ignore música sem letra e ruídos; não invente falas.
+Responda apenas com JSON: {"segments":[{"start":0,"fr":"...","pt":"..."}]}`;
+
+  const res = await callGeminiApi(
+    {
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { fileData: { fileUri: videoUrl }, videoMetadata: { fps: TRANSCRIPT_FPS } },
+            { text: 'Transcreva a fala deste vídeo seguindo as regras.' }
+          ]
+        }
+      ],
+      systemInstruction: { parts: [{ text: instruction }] },
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.2,
+        maxOutputTokens: 65536,
+        mediaResolution: 'MEDIA_RESOLUTION_LOW'
+      }
+    },
+    apiKey
+  );
+
+  const raw = extractCandidateText(res);
+  const finishReason = res?.candidates?.[0]?.finishReason;
+  if (!raw) {
+    const reason = finishReason || res?.promptFeedback?.blockReason;
+    throw new GeminiResponseError(`O Gemini não retornou a transcrição${reason ? ` (motivo: ${reason})` : ''}.`);
+  }
+  try {
+    return { segments: normalizeTranscript(parseJsonLoose(raw)), truncated: finishReason === 'MAX_TOKENS' };
+  } catch (err) {
+    const salvaged = salvageTranscriptSegments(raw);
+    if (salvaged.length === 0) throw err;
+    return { segments: normalizeTranscript(salvaged), truncated: true };
+  }
+}
+

@@ -391,6 +391,7 @@ export function App() {
               <DailyCartoonTab
                 onShowToast={showToast}
                 onCompleteDayStreak={handleCompleteDayStreak}
+                onAddCard={handleAddCard}
               />
             </div>
           )}
@@ -418,6 +419,7 @@ export function App() {
               <VideoLessonTab
                 onCompleteDayStreak={handleCompleteDayStreak}
                 onShowToast={showToast}
+                onAddCard={handleAddCard}
               />
             </div>
           )}
