@@ -202,6 +202,20 @@ db.version(VIDEO_TRANSCRIPTS_DB_VERSION).stores({
 });
 
 /**
+ * v13 — trilha diária obrigatória: comprovações de estudo.
+ *
+ * Só ADICIONA a store `studyProofs`: uma foto do caderno (JPEG comprimido, ArrayBuffer) por etapa
+ * concluída, com a data local e o resultado da verificação por IA. O passe de emergência fica no
+ * próprio registro do dia em `dailyProgress` (campo `emergencyPass`). Acesso via
+ * services/studyProofs.js.
+ */
+export const STUDY_PROOFS_DB_VERSION = 13;
+
+db.version(STUDY_PROOFS_DB_VERSION).stores({
+  studyProofs: '++id, date, pillar, createdAt'
+});
+
+/**
  * Estado observável da abertura do banco, para a UI de recuperação.
  * state: 'idle' | 'opening' | 'ready' | 'error'
  */
@@ -855,6 +869,7 @@ export async function setDailyPillarCompleted(
     const existing = await db.dailyProgress.get(dateStr);
     const now = new Date().toISOString();
     const record = {
+      ...(existing || {}), // preserva campos extras (ex.: emergencyPass)
       date: dateStr,
       studyDay: existing?.studyDay ?? studyDay,
       pillars: { ...EMPTY_PILLARS, ...(existing?.pillars || {}), [pillarId]: Boolean(completed) },
@@ -876,6 +891,7 @@ export async function markDailyProgressFinished(
     const existing = await db.dailyProgress.get(dateStr);
     const now = new Date().toISOString();
     const record = {
+      ...(existing || {}), // preserva campos extras (ex.: emergencyPass)
       date: dateStr,
       studyDay: existing?.studyDay ?? studyDay,
       pillars: { ...EMPTY_PILLARS, ...(existing?.pillars || {}) },
