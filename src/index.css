@@ -164,16 +164,28 @@ a:focus-visible,
 .dark .drop-cap::first-letter {
   color: #f0b46a;
 }
+/* Frase como trecho da Newsletter: vermelho no hover, âmbar sublinhado quando selecionada */
+.reading-sentence {
+  border-radius: 0.35rem;
+  padding: 0.05em 0.15em;
+  margin: 0 -0.15em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 150ms ease, color 150ms ease;
+}
 .reading-sentence--hover {
-  background-color: rgb(180 140 60 / 0.14);
+  background-color: #b91c1c;
+  color: #fff;
 }
 .reading-sentence--active {
-  background-color: rgb(245 190 70 / 0.38);
-  box-shadow: 0 0 0 2px rgb(245 190 70 / 0.38);
+  background-color: rgb(245 190 70 / 0.3);
+  text-decoration: underline;
+  text-decoration-color: rgb(185 28 28 / 0.5);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 .dark .reading-sentence--active {
-  background-color: rgb(245 190 70 / 0.22);
-  box-shadow: 0 0 0 2px rgb(245 190 70 / 0.22);
+  background-color: rgb(245 190 70 / 0.18);
 }
 .translation-card {
   background: #fffdf7;
