@@ -39,6 +39,7 @@ import {
   recordSoloScore
 } from '../../services/shadowingProgress';
 import { RecordingHistory } from '../pronunciation/RecordingHistory';
+import { InterviewShadowing } from './InterviewShadowing';
 
 const LEVELS = ['Todos', 'A1', 'A2', 'B1', 'B2'];
 const LISTEN_TIMES = 3;
@@ -123,6 +124,7 @@ export function ShadowingStudio({ onAddCard, onShowToast, initialProgress = null
   const [recordCount, setRecordCount] = useState(0);
   const [historyToken, setHistoryToken] = useState(0);
   const [savedToDeck, setSavedToDeck] = useState(false);
+  const [mode, setMode] = useState('sentences'); // 'sentences' | 'interviews'
 
   const pendingRef = useRef(null); // { mode: 'shadow' | 'solo', startedAt }
   const hasApiKey = Boolean(getGeminiApiKey());
@@ -379,9 +381,36 @@ export function ShadowingStudio({ onAddCard, onShowToast, initialProgress = null
         </span>
         <h1 className="font-display font-bold text-3xl sm:text-4xl text-slate-900 dark:text-white">Fale junto, como uma sombra</h1>
         <p className="text-sm text-slate-600 dark:text-slate-400 max-w-3xl">
-          Shadowing é imitar o áudio quase ao mesmo tempo, até o ritmo e a melodia da frase saírem naturalmente. Cada frase tem 4 passos:
-          <strong> ouvir</strong>, repetir em <strong>blocos</strong>, falar como <strong>sombra</strong> e gravar <strong>sozinho</strong>. O áudio de referência é uma voz sintética em francês canadense.
+          Shadowing é imitar o áudio quase ao mesmo tempo, até o ritmo e a melodia saírem naturalmente.{' '}
+          {mode === 'sentences' ? (
+            <>
+              Cada frase tem 4 passos: <strong>ouvir</strong>, repetir em <strong>blocos</strong>, falar como <strong>sombra</strong> e gravar <strong>sozinho</strong>. O áudio de referência é uma voz sintética em francês canadense.
+            </>
+          ) : (
+            <>Nas entrevistas, a voz é real: jogadores da França e do Québec falando no ritmo natural, com trecho repetido e velocidade reduzida.</>
+          )}
         </p>
+        <div className="inline-flex flex-wrap items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800" role="tablist" aria-label="Tipo de prática">
+          {[
+            { id: 'sentences', label: 'Frases do método' },
+            { id: 'interviews', label: '⚽ Entrevistas de jogadores' }
+          ].map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="tab"
+              aria-selected={mode === m.id}
+              onClick={() => setMode(m.id)}
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-all ${
+                mode === m.id ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        {mode === 'sentences' && (
+        <>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <span className="font-bold text-emerald-600 dark:text-emerald-400">{summary.mastered} dominadas</span>
           <span className="font-bold text-amber-600 dark:text-amber-400">{summary.practicing} praticando</span>
@@ -391,8 +420,13 @@ export function ShadowingStudio({ onAddCard, onShowToast, initialProgress = null
           <div className="bg-emerald-500 transition-all duration-700" style={{ width: `${(summary.mastered / summary.total) * 100}%` }} />
           <div className="bg-amber-500 transition-all duration-700" style={{ width: `${(summary.practicing / summary.total) * 100}%` }} />
         </div>
+        </>
+        )}
       </header>
 
+      {mode === 'interviews' ? (
+        <InterviewShadowing onAddCard={onAddCard} onShowToast={onShowToast} />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         {/* Trilha */}
         <aside className="order-2 lg:order-1 p-4 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/80 space-y-3">
@@ -643,6 +677,7 @@ export function ShadowingStudio({ onAddCard, onShowToast, initialProgress = null
           />
         </section>
       </div>
+      )}
     </motion.div>
   );
 }
