@@ -86,6 +86,7 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [showEpisodePicker, setShowEpisodePicker] = useState(false);
   // Player + tempo atual para o painel de transcrição sincronizado
   const playerRef = useRef(null);
   const [playerTime, setPlayerTime] = useState(0);
@@ -139,7 +140,13 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
     const active = strip?.querySelector('[data-active="true"]');
     if (!strip || !active) return;
     strip.scrollLeft = active.offsetLeft - strip.clientWidth / 2 + active.clientWidth / 2;
-  }, [currentSprint?.sprintId]);
+  }, [currentSprint?.sprintId, showEpisodePicker]);
+
+  // Escolher outro dia na lista do fim da página leva de volta ao player
+  const pickDay = (day) => {
+    setSelectedDayOverride(day);
+    if (typeof window !== 'undefined') window.scrollTo?.({ top: 0, behavior: 'smooth' });
+  };
 
   // Sempre que o URL do vídeo ou o currentStudyDay mudar, faz o reset de videoError
   useEffect(() => {
@@ -274,7 +281,7 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest bg-red-700/10 text-red-700 dark:text-red-400 border border-red-700/20 flex items-center gap-1.5">
               <Clapperboard className="w-3.5 h-3.5" />
-              Sprints de Desenhos (15 Dias por Série)
+              Um desenho por dia
             </span>
             <span className="px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
               <Flame className="w-3.5 h-3.5" />
@@ -287,10 +294,10 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
           </div>
 
           <h1 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-white">
-            Daily Cartoon • Sprints de Imersão
+            Daily Cartoon
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
-            Um desenho por dia, em sprints de 15 dias que sobem de nível conforme você avança.
+            Assista ao episódio de hoje com legendas em francês e escreva o que entendeu.
           </p>
         </div>
 
@@ -299,7 +306,7 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
           <button
             type="button"
             onClick={() => setActiveSubTab('episode')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
               activeSubTab === 'episode'
                 ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -312,7 +319,7 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
           <button
             type="button"
             onClick={() => setActiveSubTab('history')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
               activeSubTab === 'history'
                 ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -334,108 +341,26 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
             exit={{ opacity: 0, y: -8 }}
             className="space-y-6"
           >
-            {/* Seletor de Sprints e Dias para Navegação / Inspeção */}
-            <div className="p-5 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/80 space-y-4">
-              <div className="space-y-2">
-                <div ref={sprintStripRef} className="relative flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
-                  {CARTOON_SPRINTS_SEED.map((sp) => {
-                    const isActiveSprint = sp.sprintId === currentSprint.sprintId;
-                    return (
-                      <button
-                        key={sp.sprintId}
-                        type="button"
-                        data-active={isActiveSprint}
-                        onClick={() => {
-                          const firstEp = sp.episodes?.[0];
-                          if (firstEp) setSelectedDayOverride(firstEp.day);
-                        }}
-                        className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                          isActiveSprint
-                            ? 'bg-red-700 text-white shadow-xs'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                        }`}
-                      >
-                        Sprint {sp.sprintId} · Dias {String(sp.days).replace(/\s*a\s*/, '–')} · {sp.level}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {selectedDayOverride !== null && selectedDayOverride !== currentStudyDay && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDayOverride(null)}
-                    className="text-xs font-bold text-red-700 dark:text-red-400 hover:underline cursor-pointer"
-                  >
-                    Voltar ao dia de hoje (Day {currentStudyDay})
-                  </button>
-                )}
-              </div>
-
-              {/* Lista horizontal dos episódios do Sprint ativo */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
-                {(currentSprint.episodes || []).map((ep) => {
-                  const isSelected = ep.day === currentEpisode.day;
-                  const isTodayOfficial = ep.day === currentStudyDay;
-                  const hasSummary = summaries.some(
-                    (s) =>
-                      String(s.episode_id) === String(ep.id) ||
-                      Number(s.study_day) === Number(ep.day)
-                  );
-
-                  return (
-                    <button
-                      key={ep.id}
-                      type="button"
-                      onClick={() => setSelectedDayOverride(ep.day)}
-                      className={`px-3.5 py-2 rounded-xl border text-xs font-medium transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-                        isSelected
-                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white font-semibold shadow-xs'
-                          : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <span className="font-mono font-bold">Day {ep.day}</span>
-                      <span className="truncate max-w-[160px]">{ep.title}</span>
-                      {isTodayOfficial && (
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-red-700 text-white">
-                          Hoje
-                        </span>
-                      )}
-                      {hasSummary && (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Player Grande do YouTube com Título do Sprint Renderizado Acima do Vídeo */}
             <div className="p-6 sm:p-8 rounded-3xl bg-zinc-950 border border-zinc-800 text-white shadow-2xl space-y-5">
-              {/* TÍTULO DO SPRINT ACIMA DO VÍDEO PARA MANTER O CONTEXTO */}
-              <div className="p-4 rounded-2xl bg-zinc-900/90 border border-zinc-800 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400 block">
-                    Sprint {currentSprint.sprintId} • Dias {currentSprint.days} • Nível{' '}
-                    {currentSprint.level}
+              {/* Episódio do dia: título, com a série e o nível numa linha discreta */}
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400 block mb-1">
+                    Day {currentEpisode.day} · {currentSprint.theme} · {currentSprint.level}
                   </span>
-                  <h2 className="font-display font-bold text-lg sm:text-xl text-white">
-                    {currentSprint.theme}
-                  </h2>
-                </div>
-                <span className="px-3 py-1 rounded-xl bg-red-700/20 border border-red-600/30 text-red-300 font-mono text-xs font-bold">
-                  Study Day #{currentEpisode.day}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <span className="text-xs font-mono text-zinc-400 block mb-0.5">
-                    Episódio do Day {currentEpisode.day}
-                  </span>
-                  <h3 className="font-display font-bold text-2xl sm:text-3xl text-white">
+                  <h2 className="font-display font-bold text-2xl sm:text-3xl text-white">
                     {currentEpisode.title}
-                  </h3>
+                  </h2>
+                  {selectedDayOverride !== null && selectedDayOverride !== currentStudyDay && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDayOverride(null)}
+                      className="mt-1 text-xs font-bold text-red-400 hover:underline cursor-pointer"
+                    >
+                      Voltar ao episódio de hoje (Day {currentStudyDay})
+                    </button>
+                  )}
                 </div>
 
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-300">
@@ -556,6 +481,87 @@ export function DailyCartoonTab({ onShowToast, onCompleteDayStreak, onAddCard })
                 </button>
               </div>
             </form>
+
+            {/* Outros episódios (sprints e dias): no fim da página, recolhido */}
+            <details
+              open={showEpisodePicker}
+              onToggle={(e) => setShowEpisodePicker(e.currentTarget.open)}
+              className="group rounded-3xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/80"
+            >
+              <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none p-5 flex items-center justify-between gap-3">
+                <span className="space-y-0.5">
+                  <span className="block font-display font-bold text-lg text-slate-900 dark:text-white">Outros episódios</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">
+                    Sprint {currentSprint.sprintId} de {CARTOON_SPRINTS_SEED.length} · 15 dias por série, subindo de nível
+                  </span>
+                </span>
+                <ChevronDown className="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180" />
+              </summary>
+            <div className="px-5 pb-5 space-y-4">
+              <div className="space-y-2">
+                <div ref={sprintStripRef} className="relative flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+                  {CARTOON_SPRINTS_SEED.map((sp) => {
+                    const isActiveSprint = sp.sprintId === currentSprint.sprintId;
+                    return (
+                      <button
+                        key={sp.sprintId}
+                        type="button"
+                        data-active={isActiveSprint}
+                        onClick={() => {
+                          const firstEp = sp.episodes?.[0];
+                          if (firstEp) setSelectedDayOverride(firstEp.day);
+                        }}
+                        className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                          isActiveSprint
+                            ? 'bg-red-700 text-white shadow-xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        Sprint {sp.sprintId} · Dias {String(sp.days).replace(/\s*a\s*/, '–')} · {sp.level}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Lista horizontal dos episódios do Sprint ativo */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+                {(currentSprint.episodes || []).map((ep) => {
+                  const isSelected = ep.day === currentEpisode.day;
+                  const isTodayOfficial = ep.day === currentStudyDay;
+                  const hasSummary = summaries.some(
+                    (s) =>
+                      String(s.episode_id) === String(ep.id) ||
+                      Number(s.study_day) === Number(ep.day)
+                  );
+
+                  return (
+                    <button
+                      key={ep.id}
+                      type="button"
+                      onClick={() => pickDay(ep.day)}
+                      className={`px-3.5 py-2 rounded-xl border text-xs font-medium transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
+                        isSelected
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white font-semibold shadow-xs'
+                          : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <span className="font-mono font-bold">Day {ep.day}</span>
+                      <span className="truncate max-w-[160px]">{ep.title}</span>
+                      {isTodayOfficial && (
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-red-700 text-white">
+                          Hoje
+                        </span>
+                      )}
+                      {hasSummary && (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            </details>
           </motion.section>
         ) : (
           /* ABA 2: HISTÓRICO DE EPISÓDIOS ASSISTIDOS E RESUMOS */
