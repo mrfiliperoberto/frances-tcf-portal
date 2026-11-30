@@ -10,7 +10,7 @@ import {
   shelf,
   isBookLocked
 } from '../src/services/readingProgress.js';
-import { toParagraphs } from '../src/features/literature/BookReader.jsx';
+import { toParagraphs, paginate, PAGE_BUDGET } from '../src/features/literature/BookReader.jsx';
 
 describe('library data', () => {
   it('has the 4 books with unique, stable ids and unique chapter/sentence ids', async () => {
@@ -85,6 +85,29 @@ describe('reading progress rules', () => {
   it('toParagraphs groups sentences by the p flag and keeps their index', () => {
     const paragraphs = toParagraphs([{ id: 1, p: true, fr: 'a' }, { id: 2, fr: 'b' }, { id: 3, p: true, fr: 'c' }]);
     expect(paragraphs.map((p) => p.map((s) => s.index))).toEqual([[0, 1], [2]]);
+  });
+
+  it('paginate splits a chapter into pages without cutting sentences', () => {
+    const sentences = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, p: i % 4 === 0, fr: 'x'.repeat(100) }));
+    const pages = paginate(toParagraphs(sentences), 350);
+    expect(pages).toHaveLength(4);
+    const order = pages.flatMap((pg) => pg.fragments.flatMap((f) => f.sentences.map((s) => s.index)));
+    expect(order).toEqual([...Array(12).keys()]);
+    // a paragraph that continues on the next page is marked as a continuation
+    expect(pages[1].fragments[0]).toMatchObject({ pIndex: 0, cont: true });
+    expect(pages[1].fragments[1]).toMatchObject({ pIndex: 1, cont: false });
+    // a sentence longer than the budget still gets its own page
+    expect(paginate(toParagraphs([{ id: 1, fr: 'y'.repeat(900) }]), 100)).toHaveLength(1);
+  });
+
+  it('Le Petit Prince chapters fit in pages of reasonable size', async () => {
+    const book = await loadFullBook(getBook(FIRST_BOOK_ID));
+    for (const chapter of book.chapters) {
+      for (const pg of paginate(toParagraphs(chapter.sentences), PAGE_BUDGET.desktop)) {
+        const chars = pg.fragments.reduce((n, f) => n + f.sentences.reduce((m, s) => m + s.fr.length, 0), 0);
+        expect(chars).toBeLessThanOrEqual(PAGE_BUDGET.desktop + 400);
+      }
+    }
   });
 });
 
