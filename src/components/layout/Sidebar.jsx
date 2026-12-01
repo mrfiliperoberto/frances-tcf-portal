@@ -22,7 +22,8 @@ import {
   GraduationCap,
   MoreHorizontal,
   BellRing,
-  Lock
+  Lock,
+  PenLine
 } from 'lucide-react';
 import SettingsModal from '../common/SettingsModal';
 import { getGeminiApiKey } from '../../services/geminiService';
@@ -40,6 +41,7 @@ export const NAVIGATION_GROUPS = [
       { id: 'dicionario', label: 'Dicionário Diário', icon: BookMarked },
       { id: 'cartoon', label: 'Daily Cartoon', icon: Clapperboard },
       { id: 'leitura', label: 'Leitura Guiada', icon: BookOpen },
+      { id: 'escrita', label: 'Escrita', icon: PenLine },
       { id: 'videoaula', label: 'Teoria em Vídeo', icon: CheckCircle2 },
       { id: 'aulas', label: 'Aulas Estruturadas', icon: GraduationCap }
     ]

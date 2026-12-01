@@ -145,6 +145,18 @@ export function normalizeTCFWritten(parsed) {
   };
 }
 
+/** Correção de um texto da seção de Escrita. */
+export function normalizeWritingCorrection(parsed) {
+  const o = ensureObject(parsed, 'correção do texto');
+  return {
+    score: intInRange(o.score, 0, 10, 0),
+    summary: str(o.summary),
+    corrections: corrections(o.corrections),
+    correctedText: str(o.correctedText),
+    tip: str(o.tip)
+  };
+}
+
 const OPTION_IDS = ['A', 'B', 'C', 'D'];
 
 function normalizeMcq(o, context) {
