@@ -13,6 +13,7 @@ import PronunciationLibraryTab from './features/pronunciation/PronunciationLibra
 import DailyDictionaryTab from './features/dictionary/DailyDictionaryTab';
 import DailyCartoonTab from './features/cartoon/DailyCartoonTab';
 import GuidedReadingTab from './features/literature/GuidedReadingTab';
+import WritingTab from './features/writing/WritingTab';
 import VideoLessonTab from './features/lessons/VideoLessonTab';
 import LessonsTab from './features/lessons/LessonsTab';
 import TCFSimulatorTab from './features/tcf-simulator/TCFSimulatorTab';
@@ -411,6 +412,12 @@ export function App() {
                 onAddCard={handleAddCard}
                 onShowToast={showToast}
               />
+            </div>
+          )}
+
+          {activeTab === 'escrita' && (
+            <div key="escrita" id="tab-escrita" className="tab-stagger">
+              <WritingTab onShowToast={showToast} />
             </div>
           )}
 

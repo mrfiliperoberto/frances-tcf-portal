@@ -241,6 +241,18 @@ db.version(READING_DB_VERSION).stores({
 });
 
 /**
+ * v16 — Seção de Escrita (curso de 365 dias).
+ *
+ * Só ADICIONA a store `writingEntries`: um registro por dia do curso (`day`) com o texto,
+ * os exercícios, a correção da IA e as datas. Acesso via services/writingProgress.js.
+ */
+export const WRITING_DB_VERSION = 16;
+
+db.version(WRITING_DB_VERSION).stores({
+  writingEntries: 'day, completedAt, updatedAt'
+});
+
+/**
  * Estado observável da abertura do banco, para a UI de recuperação.
  * state: 'idle' | 'opening' | 'ready' | 'error'
  */
