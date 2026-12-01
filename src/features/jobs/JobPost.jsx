@@ -23,7 +23,7 @@ function languageLine(languages) {
  * Uma vaga no formato de post de canal do Telegram. Todo o texto vem já convertido em texto
  * puro pelo servidor; aqui ele é exibido como texto (nunca como HTML).
  */
-export function JobPost({ job, isNew, onStatusChange, now = new Date() }) {
+export function JobPost({ job, isNew, isTarget = false, onStatusChange, now = new Date() }) {
   const [expanded, setExpanded] = useState(false);
   const immigration = IMMIGRATION[job.immigration?.status] || IMMIGRATION.unknown;
   const description = job.description || '';
@@ -46,6 +46,7 @@ export function JobPost({ job, isNew, onStatusChange, now = new Date() }) {
             🇨🇦 Nova vaga • {levelLabel}
           </span>
           <span className="flex items-center gap-2 text-slate-400 font-medium">
+            {isTarget && <span className="px-1.5 py-0.5 rounded-md bg-red-700/10 text-red-700 dark:text-red-400 font-bold">🎯 Empresa-alvo</span>}
             {isNew && <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-bold">🆕 Nova</span>}
             {posted}
           </span>

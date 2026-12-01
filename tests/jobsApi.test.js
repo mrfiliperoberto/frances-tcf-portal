@@ -224,7 +224,7 @@ describe('/api/jobs', () => {
   });
 
   it('the default source list covers APIs, company career pages, Job Bank and Google Jobs', () => {
-    expect(JOB_SOURCES.map((s) => s.id)).toEqual(['himalayas', 'jobicy', 'remotive', 'companies', 'jobbank', 'google']);
+    expect(JOB_SOURCES.map((s) => s.id)).toEqual(['himalayas', 'jobicy', 'remotive', 'companies', 'targets', 'jobbank', 'wwr', 'workingnomads', 'remoteok', 'google']);
   });
 });
 

@@ -15,11 +15,11 @@ const CONCURRENCY = 12;
 
 /** Track from a job title (server-side pre-filter). */
 const TITLE_TRACKS = [
-  ['support', /\b(support|success|service|help ?desk|customer|client|care|chat|community manager|player experience|soutien|clientele|service a la clientele)\b/i],
+  ['support', /\b(support|success|service|help ?desk|customer|client|care|chat|community manager|player experience|soutien|clientele|service a la clientele|contact cent(?:er|re)|call cent(?:er|re)|centre de contact|centre d'appels|member experience)\b/i],
   ['dev', /\b(developer|engineer|programmer|software|web|full[- ]?stack|back[- ]?end|front[- ]?end|php|laravel|qa|devops|developpeur|programmeur)\b/i],
   ['marketing', /\b(marketing|social media|content|seo|copywriter|community|brand|growth|communications|redacteur)\b/i]
 ];
-const SENIOR_TITLE = /\b(senior|sr\.?|lead|principal|staff|head|director|vp|vice president|chief|architect|manager|gestionnaire|directeur|directrice)\b/i;
+export const SENIOR_TITLE = /\b(senior|sr\.?|lead|principal|staff|head|director|vp|vice president|chief|architect|manager|gestionnaire|directeur|directrice)\b/i;
 
 const fold = (text) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -32,7 +32,7 @@ export function trackForTitle(title) {
   return null;
 }
 
-const CANADA_RE = /canada|canadian|\b(on|bc|qc|ab|nb|ns|mb|sk|nl|pe)\b|toronto|montr[eé]al|vancouver|ottawa|calgary|edmonton|winnipeg|halifax|fredericton|moncton|waterloo|kitchener|qu[eé]bec|victoria|saskatoon|burnaby|mississauga|oakville|kanata|kingston|dartmouth|st\.? john'?s/i;
+export const CANADA_RE = /canada|canadian|\b(on|bc|qc|ab|nb|ns|mb|sk|nl|pe)\b|toronto|montr[eé]al|vancouver|ottawa|calgary|edmonton|winnipeg|halifax|fredericton|moncton|waterloo|kitchener|qu[eé]bec|victoria|saskatoon|burnaby|mississauga|oakville|kanata|kingston|dartmouth|st\.? john'?s/i;
 const BRAZIL_RE = /brazil|brasil|latam|latin america|south america|americas|anywhere|worldwide|global/i;
 const US_RE = /\b(us|usa|united states)\b|california|new york|texas|florida|boston|chicago|seattle|austin|denver/i;
 const REMOTE_RE = /remote|distributed|home[- ]based|work from home|t[eé]l[eé]travail|anywhere/i;
@@ -51,7 +51,7 @@ export function locationsFrom(text, remote) {
   return [...new Set(list)];
 }
 
-function makeJob(company, { id, title, url, location, postedAt, description, remote, salary, jobType }) {
+export function makeJob(company, { id, title, url, location, postedAt, description, remote, salary, jobType }) {
   const track = trackForTitle(title);
   const safeUrl = safeHttpUrl(url);
   if (!track || !safeUrl || !title) return null;
@@ -178,7 +178,8 @@ const ADAPTERS = {
   }
 };
 
-export async function fetchCompanyJobs(company, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
+/** Every posting of a public ATS board, in a common raw shape (before the track filter). */
+export async function fetchBoardPostings(company, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
   const adapter = ADAPTERS[company.ats];
   if (!adapter) throw new Error(`${company.name}: ATS desconhecido (${company.ats})`);
   const res = await fetchImpl(adapter.url(company.token), {
@@ -186,9 +187,12 @@ export async function fetchCompanyJobs(company, { fetchImpl = fetch, timeoutMs =
     signal: AbortSignal.timeout(timeoutMs)
   });
   if (!res.ok) throw new Error(`${company.name}: HTTP ${res.status}`);
-  const data = await res.json();
-  return adapter
-    .jobs(data, company)
+  return adapter.jobs(await res.json(), company);
+}
+
+export async function fetchCompanyJobs(company, options = {}) {
+  const raws = await fetchBoardPostings(company, options);
+  return raws
     .map((raw) => makeJob(company, raw))
     .filter(Boolean)
     .slice(0, MAX_JOBS_PER_COMPANY);
@@ -206,7 +210,8 @@ export async function fetchAllCompanyJobs({ fetchImpl = fetch, companies = CANAD
         try {
           jobs.push(...(await fetchCompanyJobs(company, { fetchImpl })));
         } catch (err) {
-          errors.push(err?.message || `${company.name}: erro`);
+          const message = err?.message || 'erro';
+          errors.push(message.startsWith(company.name) ? message : `${company.name}: ${message}`);
         }
       }
     })

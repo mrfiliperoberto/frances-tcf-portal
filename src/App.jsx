@@ -4,6 +4,7 @@ import Sidebar from './components/layout/Sidebar';
 import DailyDashboard from './features/dashboard/DailyDashboard';
 import NewsletterTab from './features/newsletter/NewsletterTab';
 import JobAlertsTab from './features/jobs/JobAlertsTab';
+import { checkTargetAlerts } from './services/jobs/targetAlerts';
 import { useStudyGate, getTabLock } from './services/studyGate';
 import DeckTab from './features/deck/DeckTab';
 import AITutorTab from './features/ai-tutor/AITutorTab';
@@ -106,6 +107,21 @@ export function App() {
     setTimeout(() => {
       setToast(prev => ({ ...prev, isVisible: false }));
     }, 3200);
+  }, []);
+
+  // Alerta das empresas-alvo: confere as vagas uma vez por dia ao abrir o app e mostra o total no menu
+  const [targetAlertCount, setTargetAlertCount] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      checkTargetAlerts().then(({ pending }) => {
+        if (!cancelled) setTargetAlertCount(pending);
+      });
+    }, 4000); // depois da abertura, para não disputar com o carregamento inicial
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   // Trilha diária: abas bloqueadas até as etapas do dia serem comprovadas
@@ -295,6 +311,7 @@ export function App() {
         theme={theme}
         onToggleTheme={handleToggleTheme}
         onShowToast={showToast}
+        badges={{ vagas: targetAlertCount }}
       />
 
       {/* Main Content Area */}
@@ -324,7 +341,7 @@ export function App() {
 
           {activeTab === 'vagas' && (
             <div key="vagas" id="tab-vagas" className="tab-stagger">
-              <JobAlertsTab onShowToast={showToast} />
+              <JobAlertsTab onShowToast={showToast} onTargetAlertsChange={setTargetAlertCount} />
             </div>
           )}
 
