@@ -14,8 +14,17 @@ export const JOBBANK_QUERIES = Object.freeze([
   { track: 'support', q: 'bilingual customer service', french: true },
   { track: 'support', q: 'service à la clientèle', french: true },
   { track: 'dev', q: 'web developer' },
-  { track: 'marketing', q: 'bilingual marketing', french: true }
+  { track: 'marketing', q: 'bilingual marketing', french: true },
+  // Provinces with the largest francophone communities outside Québec (Mobilité francophone).
+  { track: 'support', q: 'bilingual', prov: 'NB', french: true },
+  { track: 'support', q: 'bilingual', prov: 'ON', french: true },
+  { track: 'support', q: 'bilingual', prov: 'MB', french: true }
 ]);
+
+/** Feed URL of a search (newest first; `prov` limits it to one province). */
+export function jobBankFeedUrl({ q, prov }) {
+  return `${JOBBANK_FEED}?searchstring=${encodeURIComponent(q)}${prov ? `&fprov=${encodeURIComponent(prov)}` : ''}&sort=D`;
+}
 
 const PROVINCE_IN_PARENS = /\(([A-Z]{2})\)/;
 const FRENCH_TITLE = /bilingu|french|fran[cç]ais|[àâçéèêëîïôûùüÿœ]/i;
@@ -89,7 +98,7 @@ export async function fetchJobBankJobs({ fetchImpl = fetch, timeoutMs = 15000, q
     const query = queries[i];
     if (i > 0 && delayMs > 0) await sleep(delayMs); // robots.txt: Crawl-delay: 5
     try {
-      const url = `${JOBBANK_FEED}?searchstring=${encodeURIComponent(query.q)}&sort=D`;
+      const url = jobBankFeedUrl(query);
       const res = await fetchImpl(url, { headers: { Accept: 'application/atom+xml' }, signal: AbortSignal.timeout(timeoutMs) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       for (const entry of parseJobBankFeed(await res.text())) {
@@ -100,7 +109,7 @@ export async function fetchJobBankJobs({ fetchImpl = fetch, timeoutMs = 15000, q
         }
       }
     } catch (err) {
-      errors.push(`jobbank "${query.q}": ${err?.message || 'erro'}`);
+      errors.push(`jobbank "${query.q}${query.prov ? ` (${query.prov})` : ''}": ${err?.message || 'erro'}`);
     }
   }
   return { jobs, errors };

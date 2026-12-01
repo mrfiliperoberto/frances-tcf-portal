@@ -8,7 +8,9 @@
  * Sources:
  * - Himalayas, Jobicy, Remotive: remote-job APIs (free, no key);
  * - career pages of ~100 Canadian companies (public ATS job boards, server/jobs/companies.js);
- * - Job Bank Canada official feed (5 s between requests, per its robots.txt);
+ * - target companies for Mobilité francophone (Workday / ATS boards, server/jobs/targets.js);
+ * - Job Bank Canada official feed (5 s between requests, per its robots.txt), incl. NB/ON/MB;
+ * - We Work Remotely, Working Nomads, Remote OK: remote boards, kept when open to Canada/world;
  * - Google Jobs via SerpApi, only when SERPAPI_KEY is set (skipped otherwise).
  * Each post links to the original posting and names its source. Results are cached in memory
  * and on the CDN for 12 hours.
@@ -20,6 +22,8 @@ import { fetchAllCompanyJobs } from '../server/jobs/companies.js';
 import { CANADIAN_COMPANIES } from '../server/jobs/companyList.js';
 import { fetchJobBankJobs } from '../server/jobs/jobbank.js';
 import { fetchGoogleJobs } from '../server/jobs/googleJobs.js';
+import { fetchTargetJobs, monitoredTargets } from '../server/jobs/targets.js';
+import { fetchWeWorkRemotelyJobs, fetchWorkingNomadsJobs, fetchRemoteOkJobs } from '../server/jobs/remoteBoards.js';
 
 export const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
@@ -28,7 +32,11 @@ export const JOB_SOURCES = Object.freeze([
   { id: 'jobicy', name: 'Jobicy', url: 'https://jobicy.com', fetch: fetchJobicyJobs },
   { id: 'remotive', name: 'Remotive', url: 'https://remotive.com', fetch: fetchRemotiveJobs },
   { id: 'companies', name: `Páginas de carreira (${CANADIAN_COMPANIES.length} empresas canadenses)`, url: null, fetch: fetchAllCompanyJobs },
+  { id: 'targets', name: `Empresas-alvo (${monitoredTargets().length} quadros Workday/ATS)`, url: null, fetch: fetchTargetJobs },
   { id: 'jobbank', name: 'Job Bank Canada', url: 'https://www.jobbank.gc.ca', fetch: fetchJobBankJobs },
+  { id: 'wwr', name: 'We Work Remotely', url: 'https://weworkremotely.com', fetch: fetchWeWorkRemotelyJobs },
+  { id: 'workingnomads', name: 'Working Nomads', url: 'https://www.workingnomads.com', fetch: fetchWorkingNomadsJobs },
+  { id: 'remoteok', name: 'Remote OK', url: 'https://remoteok.com', fetch: fetchRemoteOkJobs },
   { id: 'google', name: 'Google Jobs (via SerpApi)', url: 'https://serpapi.com/google-jobs-api', fetch: fetchGoogleJobs }
 ]);
 

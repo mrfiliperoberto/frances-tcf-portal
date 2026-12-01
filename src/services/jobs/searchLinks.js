@@ -57,6 +57,23 @@ export function googleJobsSearch(keywords, location) {
   return `https://www.google.com/search?q=${enc(`${keywords} jobs ${location}`)}&ibp=htl;jobs`;
 }
 
+/** Job Bank search limited to one province (`fprov`), newest first. */
+export function jobBankProvinceSearch(keywords, provinceCode) {
+  return `https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring=${enc(keywords)}&fprov=${enc(provinceCode)}&sort=D`;
+}
+
+export function talentSearch(keywords, location) {
+  return `https://ca.talent.com/jobs?k=${enc(keywords)}&l=${enc(location)}`;
+}
+
+/** CareerBeacon: job board of Atlantic Canada (NB, NS, PE, NL), many bilingual postings. */
+export function careerBeaconSearch(keywords) {
+  const slug = String(keywords).toLowerCase().replace(/[^a-z0-9à-ÿ]+/gi, '-').replace(/^-|-$/g, '');
+  return `https://www.careerbeacon.com/en/search/${enc(slug)}-jobs`;
+}
+
+const ATLANTIC = new Set(['NB', 'NS', 'PE', 'NL']);
+
 export function glassdoorSearch(keywords) {
   return `https://www.glassdoor.ca/Job/jobs.htm?sc.keyword=${enc(keywords)}`;
 }
@@ -82,7 +99,18 @@ export function buildSearchLinks(profile) {
             { site: 'Indeed', url: indeedSearch(en, 'Canada') },
             { site: 'Job Bank', url: jobBankSearch(en, 'Canada') },
             { site: 'Google Jobs', url: googleJobsSearch(en, 'Canada') },
-            { site: 'Glassdoor', url: glassdoorSearch(en) }
+            { site: 'Glassdoor', url: glassdoorSearch(en) },
+            { site: 'Talent.com', url: talentSearch(en, 'Canada') }
+          ]
+        },
+        {
+          title: 'Vagas bilíngues fora do Québec (Mobilidade Francófona)',
+          links: [
+            { site: 'Job Bank NB', url: jobBankProvinceSearch('bilingual', 'NB') },
+            { site: 'Job Bank ON', url: jobBankProvinceSearch('bilingual', 'ON') },
+            { site: 'Job Bank MB', url: jobBankProvinceSearch('bilingual', 'MB') },
+            { site: 'Indeed (FR)', url: indeedSearch(fr, 'Canada') },
+            { site: 'CareerBeacon (Atlântico)', url: careerBeaconSearch('bilingual') }
           ]
         },
         ...ordered.map((code) => ({
@@ -90,7 +118,10 @@ export function buildSearchLinks(profile) {
           links: [
             { site: 'LinkedIn', url: linkedInSearch(en, `${PROVINCE_NAMES[code]}, Canada`) },
             { site: 'Indeed (FR)', url: indeedSearch(fr, PROVINCE_NAMES[code]) },
-            { site: 'Job Bank', url: jobBankSearch(fr, PROVINCE_NAMES[code]) }
+            { site: 'Job Bank', url: jobBankSearch(fr, PROVINCE_NAMES[code]) },
+            { site: 'Job Bank (bilíngue)', url: jobBankProvinceSearch('bilingual', code) },
+            { site: 'Talent.com', url: talentSearch(en, PROVINCE_NAMES[code]) },
+            ...(ATLANTIC.has(code) ? [{ site: 'CareerBeacon', url: careerBeaconSearch(en.split(' OR ')[0]) }] : [])
           ]
         })),
         {

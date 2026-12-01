@@ -27,8 +27,9 @@ describe('search links', () => {
     expect(groups.map((g) => g.track)).toEqual(['support', 'dev']);
     const titles = groups[0].groups.map((g) => g.title);
     expect(titles[0]).toBe('Canadá (todo o país)');
-    expect(titles[1]).toMatch(/^New Brunswick • conta para Mobilidade Francófona/);
-    expect(titles[2]).toBe('Quebec');
+    expect(titles[1]).toBe('Vagas bilíngues fora do Québec (Mobilidade Francófona)');
+    expect(titles[2]).toMatch(/^New Brunswick • conta para Mobilidade Francófona/);
+    expect(titles[3]).toBe('Quebec');
     expect(titles.at(-1)).toBe('Remoto aberto ao Brasil');
     groups.forEach((g) => g.groups.forEach((group) => group.links.forEach((l) => expect(l.url).toMatch(/^https:\/\//))));
   });
