@@ -33,7 +33,7 @@ describe('jobsStore', () => {
     const { dbMod, store } = await load();
     const day1 = new Date('2026-11-20T08:00:00Z');
     const r1 = await store.upsertJobPostings([posting(1, '2026-11-19T10:00:00Z'), posting(2, '2026-11-19T11:00:00Z')], { now: day1 });
-    expect(r1).toMatchObject({ added: 2, updated: 0 });
+    expect(r1).toMatchObject({ added: 2, addedIds: ['remotive:1', 'remotive:2'], updated: 0 });
     await store.setJobPostingStatus('remotive:1', 'saved');
 
     const day2 = new Date('2026-11-21T08:00:00Z');

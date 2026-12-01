@@ -17,6 +17,9 @@ export const DEFAULT_JOB_PROFILE = Object.freeze({
   showNeedsAuthorization: false,
   workStatus: 'no-authorization', // 'no-authorization' | 'work-permit' | 'pr-citizen'
   immigrationGoals: ['mobilite-francophone', 'express-entry'],
+  followedTargets: null, // ids of followed target companies; null = all of them
+  targetsSeenAt: null, // last time the user looked at the target alerts (ISO)
+  notifyTargets: false, // system notification when a target company posts a new job
   lastFetchAt: null,
   lastFetchError: null
 });
@@ -42,7 +45,7 @@ export async function saveJobProfile(patch) {
  * - new ids get `firstSeenAt = now` and `status = 'new'`;
  * - known ids keep `firstSeenAt` and `status` (content fields are refreshed);
  * - old postings the user did not keep are pruned.
- * Returns { added, updated, pruned }.
+ * Returns { added, addedIds, updated, pruned }.
  */
 export async function upsertJobPostings(postings, { now = new Date() } = {}) {
   await ensureDbOpen();
@@ -52,11 +55,11 @@ export async function upsertJobPostings(postings, { now = new Date() } = {}) {
   return db.transaction('rw', db.jobPostings, async () => {
     const ids = postings.map((p) => p.id);
     const existing = await db.jobPostings.bulkGet(ids);
-    let added = 0;
+    const addedIds = [];
     const merged = postings.map((posting, i) => {
       const old = existing[i];
       if (!old) {
-        added += 1;
+        addedIds.push(posting.id);
         return { ...posting, firstSeenAt: nowIso, status: 'new', statusChangedAt: null };
       }
       return { ...old, ...posting, firstSeenAt: old.firstSeenAt, status: old.status, statusChangedAt: old.statusChangedAt ?? null };
@@ -68,7 +71,7 @@ export async function upsertJobPostings(postings, { now = new Date() } = {}) {
       .primaryKeys();
     if (stale.length > 0) await db.jobPostings.bulkDelete(stale);
 
-    return { added, updated: merged.length - added, pruned: stale.length };
+    return { added: addedIds.length, addedIds, updated: merged.length - addedIds.length, pruned: stale.length };
   });
 }
 

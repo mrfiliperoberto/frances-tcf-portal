@@ -95,7 +95,8 @@ export function Sidebar({
   theme = 'dark',
   onToggleTheme,
   onShowToast,
-  getTabLock = null
+  getTabLock = null,
+  badges = {}
 }) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const isKeyConfigured = Boolean(getGeminiApiKey());
@@ -171,6 +172,15 @@ export function Sidebar({
                     }`}
                   />
                   <span className="text-sm truncate">{item.label}</span>
+                  {badges[item.id] > 0 && !lock.locked && (
+                    <span
+                      className="ml-auto shrink-0 min-w-[1.25rem] h-5 px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold leading-5 text-center"
+                      title={`${badges[item.id]} alerta(s) de empresas-alvo`}
+                      aria-label={`${badges[item.id]} alerta(s)`}
+                    >
+                      {badges[item.id]}
+                    </span>
+                  )}
                   {lock.locked && <Lock className="w-3.5 h-3.5 ml-auto shrink-0 text-gray-400 dark:text-slate-500" aria-hidden="true" />}
                 </button>
               );
@@ -341,7 +351,12 @@ export function Sidebar({
             }`}
             aria-label="Abrir todos os módulos"
           >
-            <MoreHorizontal className={`w-4 h-4 mb-0.5 ${!isActiveInPrimary ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-slate-400'}`} />
+            <span className="relative">
+              <MoreHorizontal className={`w-4 h-4 mb-0.5 ${!isActiveInPrimary ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-slate-400'}`} />
+              {Object.entries(badges).some(([id, n]) => n > 0 && !MOBILE_PRIMARY_IDS.includes(id)) && (
+                <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
+              )}
+            </span>
             <span>Mais</span>
           </button>
         )}

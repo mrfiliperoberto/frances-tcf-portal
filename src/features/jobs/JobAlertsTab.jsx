@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { BellRing, RefreshCw, Rss, ListChecks, UserCog, ExternalLink, Search, Building2 } from 'lucide-react';
-import { classifyJob, isVisibleInFeed, LEVEL_LABELS, TRACKS } from '../../services/jobs/jobClassifier';
+import { BellRing, RefreshCw, Rss, ListChecks, UserCog, ExternalLink, Search, Building2, Target, X } from 'lucide-react';
+import { isVisibleInFeed, LEVEL_LABELS, TRACKS } from '../../services/jobs/jobClassifier';
 import { isNewToday, loadJobAlertsState, refreshJobs, shouldAutoRefresh } from '../../services/jobs/jobsService';
 import { saveJobProfile, setJobPostingStatus } from '../../services/jobsStore';
 import { formatRecordingDateTime } from '../../services/voiceRecordings';
@@ -9,9 +9,13 @@ import { buildSearchLinks, OFFICIAL_LINKS } from '../../services/jobs/searchLink
 import { CANADIAN_COMPANIES, careersPageUrl } from '../../../server/jobs/companyList';
 import { JobPost } from './JobPost';
 import { JobProfilePanel } from './JobProfilePanel';
+import { TargetCompaniesView } from './TargetCompaniesView';
+import { followedTargetIds, pendingTargetAlerts, summarizeAlertCompanies } from '../../services/jobs/targets';
+import { classifyWithTargets, newAlertsFromRefresh, notifyTargetJobs } from '../../services/jobs/targetAlerts';
 
 const VIEWS = [
   ['feed', 'Feed', Rss],
+  ['targets', 'Empresas-alvo', Target],
   ['applications', 'Minhas candidaturas', ListChecks],
   ['searches', 'Buscas prontas', Search],
   ['companies', 'Empresas monitoradas', Building2],
@@ -31,9 +35,11 @@ const pill = (active) =>
   }`;
 
 /** Filtra e ordena as vagas classificadas para o feed (função pura, testável). */
-export function buildFeed(classified, profile, { track = 'all', level = 'all', onlyNew = false, onlyRelocation = false, sort = 'relevance' } = {}, now = new Date()) {
+export function buildFeed(classified, profile, { track = 'all', level = 'all', onlyNew = false, onlyRelocation = false, onlyTargets = false, company = null, sort = 'relevance' } = {}, now = new Date()) {
   const rows = classified
-    .filter((job) => isVisibleInFeed(job, profile))
+    // A company picked in "Empresas-alvo" shows all its postings, even the ones the feed hides.
+    .filter((job) => (company ? job.company === company && job.status !== 'dismissed' : isVisibleInFeed(job, profile)))
+    .filter((job) => !onlyTargets || job.target)
     .filter((job) => track === 'all' || job.track === track)
     .filter((job) => level === 'all' || job.level === level)
     .filter((job) => !onlyNew || isNewToday(job, now))
@@ -109,13 +115,15 @@ export function CompaniesView({ companies, classified, profile }) {
   );
 }
 
-export function JobAlertsTab({ onShowToast }) {
+export function JobAlertsTab({ onShowToast, onTargetAlertsChange }) {
   const [profile, setProfile] = useState(null);
   const [postings, setPostings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState('feed');
-  const [filters, setFilters] = useState({ track: 'all', level: 'all', onlyNew: false, onlyRelocation: false, sort: 'relevance' });
+  const [filters, setFilters] = useState({ track: 'all', level: 'all', onlyNew: false, onlyRelocation: false, onlyTargets: false, company: null, sort: 'relevance' });
+  // Companies with unseen alerts when "Empresas-alvo" was opened (they keep the 🆕 mark there).
+  const [newTargetIds, setNewTargetIds] = useState(() => new Set());
 
   const reload = useCallback(async () => {
     const state = await loadJobAlertsState();
@@ -129,8 +137,12 @@ export function JobAlertsTab({ onShowToast }) {
       setRefreshing(true);
       try {
         const result = await refreshJobs();
-        await reload();
-        if (onShowToast && (!auto || result.added > 0)) {
+        const state = await reload();
+        const fresh = newAlertsFromRefresh(classifyWithTargets(state.postings, state.profile), state.profile, result.addedIds);
+        notifyTargetJobs(fresh, state.profile);
+        if (onShowToast && fresh.length > 0) {
+          onShowToast(`🎯 ${fresh.length} vaga(s) nova(s) em empresas-alvo: ${summarizeAlertCompanies(fresh)}`, 'success');
+        } else if (onShowToast && (!auto || result.added > 0)) {
           onShowToast(result.added > 0 ? `🍁 ${result.added} vaga(s) nova(s) no feed!` : 'Feed atualizado: nenhuma vaga nova.', 'success');
         }
       } catch (err) {
@@ -157,7 +169,22 @@ export function JobAlertsTab({ onShowToast }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const classified = useMemo(() => (profile ? postings.map((p) => classifyJob(p, profile)) : []), [postings, profile]);
+  const classified = useMemo(() => (profile ? classifyWithTargets(postings, profile) : []), [postings, profile]);
+  const targetAlerts = useMemo(() => (profile ? pendingTargetAlerts(classified, profile) : []), [classified, profile]);
+
+  useEffect(() => {
+    if (profile && onTargetAlertsChange) onTargetAlertsChange(targetAlerts.length);
+  }, [profile, targetAlerts.length, onTargetAlertsChange]);
+
+  // Opening "Empresas-alvo" marks the alerts as seen (the companies keep their 🆕 mark while you are there).
+  useEffect(() => {
+    if (view !== 'targets' || !profile || targetAlerts.length === 0) return;
+    setNewTargetIds(new Set(targetAlerts.map((job) => job.target.id)));
+    saveJobProfile({ targetsSeenAt: new Date().toISOString() })
+      .then(setProfile)
+      .catch((err) => console.error('Erro ao marcar alertas como vistos:', err));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
   const feed = useMemo(() => (profile ? buildFeed(classified, profile, filters) : []), [classified, profile, filters]);
   const newCount = useMemo(() => (profile ? classified.filter((j) => isVisibleInFeed(j, profile) && isNewToday(j)).length : 0), [classified, profile]);
 
@@ -176,6 +203,32 @@ export function JobAlertsTab({ onShowToast }) {
     setProfile(saved);
     setView('feed');
     if (onShowToast) onShowToast('Perfil salvo: o feed foi reordenado para você.', 'success');
+  };
+
+  const handleToggleFollow = async (id) => {
+    const followed = followedTargetIds(profile);
+    if (followed.has(id)) followed.delete(id);
+    else followed.add(id);
+    setProfile(await saveJobProfile({ followedTargets: [...followed] }));
+  };
+
+  const handleToggleNotify = async () => {
+    if (profile.notifyTargets) {
+      setProfile(await saveJobProfile({ notifyTargets: false }));
+      return;
+    }
+    const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    if (permission !== 'granted') {
+      if (onShowToast) onShowToast('O navegador bloqueou as notificações. Libere nas configurações do site para receber os alertas.', 'error');
+      return;
+    }
+    setProfile(await saveJobProfile({ notifyTargets: true }));
+    if (onShowToast) onShowToast('🔔 Você vai receber uma notificação quando uma empresa-alvo publicar uma vaga.', 'success');
+  };
+
+  const showCompany = (company) => {
+    setFilters((f) => ({ ...f, company, track: 'all', level: 'all', onlyNew: false, onlyRelocation: false, onlyTargets: false }));
+    setView('feed');
   };
 
   if (loading || !profile) {
@@ -216,10 +269,28 @@ export function JobAlertsTab({ onShowToast }) {
           <p className="text-xs text-amber-700 dark:text-amber-400">⚠️ Última busca falhou: {profile.lastFetchError}</p>
         )}
 
+        {targetAlerts.length > 0 && view !== 'targets' && (
+          <button
+            type="button"
+            onClick={() => setView('targets')}
+            className="w-full p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 text-left text-sm text-slate-800 dark:text-slate-100 flex items-center gap-3 cursor-pointer hover:bg-emerald-500/15 transition"
+          >
+            <span className="text-xl" aria-hidden="true">🎯</span>
+            <span className="min-w-0">
+              <strong>Empresa-alvo contratando!</strong> {targetAlerts.length} vaga(s) nova(s) da sua área fora do Québec:{' '}
+              {summarizeAlertCompanies(targetAlerts)}.
+            </span>
+            <span className="ml-auto shrink-0 text-xs font-bold text-emerald-700 dark:text-emerald-400">Ver →</span>
+          </button>
+        )}
+
         <nav className="flex flex-wrap gap-2" aria-label="Seções do Alerta de Vagas">
           {VIEWS.map(([id, label, Icon]) => (
             <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={`${pill(view === id)} flex items-center gap-1.5`}>
               <Icon className="w-3.5 h-3.5" /> {label}
+              {id === 'targets' && targetAlerts.length > 0 && (
+                <span className="ml-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-emerald-600 text-white text-[10px] leading-[1.1rem] text-center">{targetAlerts.length}</span>
+              )}
             </button>
           ))}
         </nav>
@@ -239,6 +310,19 @@ export function JobAlertsTab({ onShowToast }) {
             </button>
           )}
 
+          {filters.company && (
+            <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+              Mostrando as vagas de <strong>{filters.company}</strong>
+              <button
+                type="button"
+                onClick={() => setFilters((f) => ({ ...f, company: null }))}
+                className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <X className="w-3 h-3" /> Ver todas
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className={pill(filters.track === 'all')} onClick={() => setFilters((f) => ({ ...f, track: 'all' }))}>Todas as trilhas</button>
             {profile.tracks.map((t) => (
@@ -255,6 +339,7 @@ export function JobAlertsTab({ onShowToast }) {
             ))}
             <button type="button" className={pill(filters.onlyNew)} onClick={() => setFilters((f) => ({ ...f, onlyNew: !f.onlyNew }))}>🆕 Só novas</button>
             <button type="button" className={pill(filters.onlyRelocation)} onClick={() => setFilters((f) => ({ ...f, onlyRelocation: !f.onlyRelocation }))}>🧳 Só relocation / visto</button>
+            <button type="button" className={pill(filters.onlyTargets)} onClick={() => setFilters((f) => ({ ...f, onlyTargets: !f.onlyTargets }))}>🎯 Só empresas-alvo</button>
             <select
               value={filters.sort}
               onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value }))}
@@ -273,13 +358,13 @@ export function JobAlertsTab({ onShowToast }) {
           ) : (
             <div className="space-y-4">
               {feed.map((job) => (
-                <JobPost key={job.id} job={job} isNew={isNewToday(job)} onStatusChange={handleStatusChange} />
+                <JobPost key={job.id} job={job} isNew={isNewToday(job)} isTarget={Boolean(job.target)} onStatusChange={handleStatusChange} />
               ))}
             </div>
           )}
 
           <p className="text-[11px] text-slate-400 text-center">
-            Fontes: páginas de carreira de {CANADIAN_COMPANIES.length} empresas canadenses, Job Bank Canada, Google Jobs (com chave SerpApi), Himalayas, Jobicy e Remotive — sempre com link para o anúncio original.
+            Fontes: páginas de carreira de {CANADIAN_COMPANIES.length} empresas canadenses, empresas-alvo (Workday e outros sistemas de vagas), Job Bank Canada (inclusive vagas bilíngues no NB, ON e MB), We Work Remotely, Working Nomads, Remote OK, Himalayas, Jobicy, Remotive e Google Jobs (com chave SerpApi), sempre com link para o anúncio original.
           </p>
         </>
       )}
@@ -326,6 +411,17 @@ export function JobAlertsTab({ onShowToast }) {
             </div>
           </section>
         </div>
+      )}
+
+      {view === 'targets' && (
+        <TargetCompaniesView
+          classified={classified}
+          profile={profile}
+          newTargetIds={newTargetIds}
+          onToggleFollow={handleToggleFollow}
+          onToggleNotify={handleToggleNotify}
+          onShowCompany={showCompany}
+        />
       )}
 
       {view === 'companies' && (

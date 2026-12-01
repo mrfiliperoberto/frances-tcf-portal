@@ -27,11 +27,23 @@ export function timeAgo(iso, now = new Date()) {
   return days === 1 ? 'há 1 dia' : `há ${days} dias`;
 }
 
+let inFlight = null;
+
 /**
  * Fetches /api/jobs, merges the postings into IndexedDB and records the fetch time.
- * Returns { added, total, errors }. Throws when the endpoint fails.
+ * Returns { added, addedIds, total, errors }. Throws when the endpoint fails. Calls made while
+ * a fetch is running share it (the app start and the tab can both ask for one).
  */
-export async function refreshJobs({ fetchImpl = fetch, now = new Date() } = {}) {
+export function refreshJobs(options = {}) {
+  if (!inFlight) {
+    inFlight = runRefresh(options).finally(() => {
+      inFlight = null;
+    });
+  }
+  return inFlight;
+}
+
+async function runRefresh({ fetchImpl = fetch, now = new Date() } = {}) {
   let payload;
   try {
     const res = await fetchImpl(JOBS_ENDPOINT, { headers: { Accept: 'application/json' } });
@@ -49,9 +61,9 @@ export async function refreshJobs({ fetchImpl = fetch, now = new Date() } = {}) 
   }
 
   const jobs = Array.isArray(payload.jobs) ? payload.jobs : [];
-  const { added } = await upsertJobPostings(jobs, { now });
+  const { added, addedIds } = await upsertJobPostings(jobs, { now });
   await saveJobProfile({ lastFetchAt: now.toISOString(), lastFetchError: null });
-  return { added, total: jobs.length, errors: Array.isArray(payload.errors) ? payload.errors : [] };
+  return { added, addedIds, total: jobs.length, errors: Array.isArray(payload.errors) ? payload.errors : [] };
 }
 
 /** Loads profile + stored postings in one call (used when the tab opens). */
