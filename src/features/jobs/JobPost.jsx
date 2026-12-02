@@ -12,7 +12,8 @@ const STATUS_LABELS = {
   dismissed: 'Descartada'
 };
 
-function languageLine(languages) {
+function languageLine(languages, brazil) {
+  if (brazil) return languages?.englishMentioned ? 'Português + inglês (citado no anúncio)' : 'Português';
   const parts = ['Inglês'];
   if (languages?.french) parts.push('Francês');
   if (languages?.portuguese) parts.push('Português');
@@ -32,18 +33,24 @@ export function JobPost({ job, isNew, isTarget = false, onStatusChange, now = ne
   const levelLabel = job.level === 'unspecified' ? 'Vaga' : LEVEL_LABELS[job.level];
   // Defesa extra: só links http(s) (o servidor já filtra)
   const href = /^https?:\/\//i.test(job.url || '') ? job.url : undefined;
+  // Brazilian boards may give the company's own application page; the post stays as the source link.
+  const applyHref = /^https?:\/\//i.test(job.applyUrl || '') ? job.applyUrl : href;
+  const brazil = job.country === 'BR';
 
   return (
     <article className="flex gap-3" aria-label={`Vaga: ${job.title}`}>
-      <div className="shrink-0 w-10 h-10 rounded-full bg-red-600 text-white flex items-center justify-center text-lg shadow-sm" aria-hidden="true">
-        🍁
+      <div
+        className={`shrink-0 w-10 h-10 rounded-full ${brazil ? 'bg-emerald-600' : 'bg-red-600'} text-white flex items-center justify-center text-lg shadow-sm`}
+        aria-hidden="true"
+      >
+        {brazil ? '🏠' : '🍁'}
       </div>
 
       <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 space-y-3">
         {/* Cabeçalho do post */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
-          <span className="text-red-700 dark:text-red-400 uppercase tracking-wider">
-            🇨🇦 Nova vaga • {levelLabel}
+          <span className={`${brazil ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'} uppercase tracking-wider`}>
+            {brazil ? 'Vaga no Brasil' : '🇨🇦 Nova vaga'} • {levelLabel}
           </span>
           <span className="flex items-center gap-2 text-slate-400 font-medium">
             {isTarget && <span className="px-1.5 py-0.5 rounded-md bg-red-700/10 text-red-700 dark:text-red-400 font-bold">🎯 Empresa-alvo</span>}
@@ -64,17 +71,20 @@ export function JobPost({ job, isNew, isTarget = false, onStatusChange, now = ne
             </p>
           )}
           <p>
-            📍 {job.locationLabel || job.location || 'Local não informado'} • 🏠 {job.remote ? 'Remoto' : 'Presencial/Híbrido'}
+            📍 {(brazil ? job.location : job.locationLabel) || job.location || 'Local não informado'} • 🏠 {job.remote ? 'Remoto' : 'Presencial/Híbrido'}
           </p>
           {job.salary && <p>💰 {job.salary}</p>}
-          <p>🗣️ {languageLine(job.languages)}</p>
+          {brazil && (job.contract || job.area) && <p>📄 {[job.contract, job.area].filter(Boolean).join(' • ')}</p>}
+          <p>🗣️ {languageLine({ ...job.languages, englishMentioned: brazil && /ingl[eê]s|english/i.test(description) }, brazil)}</p>
           {job.languages?.otherRequired?.length > 0 && (
             <p className="text-amber-700 dark:text-amber-400 font-semibold">⚠️ Exige {job.languages.otherRequired.join(', ')}</p>
           )}
-          <p className="font-semibold" title={job.immigration?.reason}>
-            {immigration.emoji} {immigration.label}
-          </p>
-          {job.immigration?.reason && <p className="text-xs text-slate-500 dark:text-slate-400 pl-6">{job.immigration.reason}</p>}
+          {!brazil && (
+            <p className="font-semibold" title={job.immigration?.reason}>
+              {immigration.emoji} {immigration.label}
+            </p>
+          )}
+          {!brazil && job.immigration?.reason && <p className="text-xs text-slate-500 dark:text-slate-400 pl-6">{job.immigration.reason}</p>}
           {(job.relocation || job.sponsorship) && (
             <p className="flex flex-wrap gap-1.5 pt-1">
               {job.relocation && (
@@ -123,13 +133,13 @@ export function JobPost({ job, isNew, isTarget = false, onStatusChange, now = ne
         {/* Ações */}
         <div className="flex flex-wrap items-center gap-2">
           <a
-            href={href}
+            href={applyHref}
             target="_blank"
             rel="noopener noreferrer"
             className="px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-600 text-white text-xs font-bold flex items-center gap-1.5 transition"
           >
             <ExternalLink className="w-3.5 h-3.5" />
-            Candidatar-se
+            {brazil && applyHref === href ? 'Ver vaga e candidatar-se' : 'Candidatar-se'}
           </a>
           {job.status !== 'saved' && job.status !== 'applied' && job.status !== 'interview' && (
             <button
@@ -174,7 +184,7 @@ export function JobPost({ job, isNew, isTarget = false, onStatusChange, now = ne
         </div>
 
         <p className="text-[11px] text-slate-400">
-          {TRACKS[job.track]?.label} • Fonte:{' '}
+          {brazil ? job.area : TRACKS[job.track]?.label} • Fonte:{' '}
           <a href={href} target="_blank" rel="noopener noreferrer" className="underline hover:text-red-700 dark:hover:text-red-400">
             {job.sourceName}
           </a>

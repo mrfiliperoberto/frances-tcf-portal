@@ -60,16 +60,37 @@ describe('refreshJobs', () => {
     await dbMod.initDatabase();
     const { refreshJobs } = await import('../src/services/jobs/jobsService.js');
     const store = await import('../src/services/jobsStore.js');
-    const fetchImpl = vi.fn(async () =>
-      new Response(JSON.stringify({ jobs: [{ id: 'jobicy:1', source: 'jobicy', title: 'A', postedAt: '2026-11-26T10:00:00.000Z' }], errors: [] }), {
-        headers: { 'content-type': 'application/json' }
-      })
+    const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+    const fetchImpl = vi.fn(async (url) =>
+      url === '/api/jobs?region=br'
+        ? json({ jobs: [{ id: 'querohome:1', source: 'querohome', country: 'BR', title: 'B', postedAt: '2026-11-26T09:00:00.000Z' }], errors: [] })
+        : json({ jobs: [{ id: 'jobicy:1', source: 'jobicy', title: 'A', postedAt: '2026-11-26T10:00:00.000Z' }], errors: [] })
     );
     const result = await refreshJobs({ fetchImpl, now: NOW });
     expect(fetchImpl).toHaveBeenCalledWith('/api/jobs', expect.any(Object));
-    expect(result).toMatchObject({ added: 1, total: 1 });
-    expect((await store.listJobPostings())[0].id).toBe('jobicy:1');
+    expect(fetchImpl).toHaveBeenCalledWith('/api/jobs?region=br', expect.any(Object));
+    expect(result).toMatchObject({ added: 2, total: 2 });
+    expect((await store.listJobPostings()).map((p) => p.id)).toEqual(['jobicy:1', 'querohome:1']);
     expect((await store.getJobProfile()).lastFetchAt).toBe(NOW.toISOString());
+    dbMod.db.close();
+  });
+
+  it('keeps the feed when only the Brazil endpoint fails (and records it)', async () => {
+    const dbMod = await import('../src/services/db.js');
+    await dbMod.initDatabase();
+    const { refreshJobs } = await import('../src/services/jobs/jobsService.js');
+    const store = await import('../src/services/jobsStore.js');
+    const fetchImpl = vi.fn(async (url) =>
+      url === '/api/jobs?region=br'
+        ? new Response(JSON.stringify({ error: 'jobs-unavailable', message: 'erro' }), { status: 500, headers: { 'content-type': 'application/json' } })
+        : new Response(JSON.stringify({ jobs: [{ id: 'jobicy:2', source: 'jobicy', title: 'C', postedAt: '2026-11-26T10:00:00.000Z' }], errors: [] }), {
+            headers: { 'content-type': 'application/json' }
+          })
+    );
+    const result = await refreshJobs({ fetchImpl, now: NOW });
+    expect(result.added).toBe(1);
+    expect(result.errors).toContain('Vagas do Brasil: erro');
+    expect((await store.getJobProfile()).lastFetchError).toBe('Vagas do Brasil: erro');
     dbMod.db.close();
   });
 
