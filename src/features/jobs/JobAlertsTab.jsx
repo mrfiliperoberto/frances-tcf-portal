@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { BellRing, RefreshCw, Rss, ListChecks, UserCog, ExternalLink, Search, Building2, Target, X } from 'lucide-react';
-import { isVisibleInFeed, LEVEL_LABELS, TRACKS } from '../../services/jobs/jobClassifier';
+import { BellRing, RefreshCw, Rss, ListChecks, UserCog, ExternalLink, Search, Building2, Target, X, Home } from 'lucide-react';
+import { isBrazilJob, isVisibleInFeed, LEVEL_LABELS, TRACKS } from '../../services/jobs/jobClassifier';
 import { isNewToday, loadJobAlertsState, refreshJobs, shouldAutoRefresh } from '../../services/jobs/jobsService';
 import { saveJobProfile, setJobPostingStatus } from '../../services/jobsStore';
 import { formatRecordingDateTime } from '../../services/voiceRecordings';
@@ -10,12 +10,14 @@ import { CANADIAN_COMPANIES, careersPageUrl } from '../../../server/jobs/company
 import { JobPost } from './JobPost';
 import { JobProfilePanel } from './JobProfilePanel';
 import { TargetCompaniesView } from './TargetCompaniesView';
+import { BrazilJobsView } from './BrazilJobsView';
 import { followedTargetIds, pendingTargetAlerts, summarizeAlertCompanies } from '../../services/jobs/targets';
 import { classifyWithTargets, newAlertsFromRefresh, notifyTargetJobs } from '../../services/jobs/targetAlerts';
 
 const VIEWS = [
   ['feed', 'Feed', Rss],
   ['targets', 'Empresas-alvo', Target],
+  ['brasil', 'Brasil', Home],
   ['applications', 'Minhas candidaturas', ListChecks],
   ['searches', 'Buscas prontas', Search],
   ['companies', 'Empresas monitoradas', Building2],
@@ -46,6 +48,18 @@ export function buildFeed(classified, profile, { track = 'all', level = 'all', o
     .filter((job) => !onlyRelocation || job.relocation || job.sponsorship);
   const byDate = (a, b) => String(b.postedAt || b.firstSeenAt).localeCompare(String(a.postedAt || a.firstSeenAt));
   return rows.sort(sort === 'recent' ? byDate : (a, b) => b.score - a.score || byDate(a, b));
+}
+
+/** Toast text after a refresh: new jobs in the feed (Canada/remote) and in the "Brasil" view. */
+export function refreshSummary(addedIds = [], postings = []) {
+  const added = new Set(addedIds);
+  const brazil = postings.filter((p) => added.has(p.id) && isBrazilJob(p)).length;
+  const feed = added.size - brazil;
+  if (feed === 0 && brazil === 0) return 'Feed atualizado: nenhuma vaga nova.';
+  const parts = [];
+  if (feed > 0) parts.push(`🍁 ${feed} vaga(s) nova(s) no feed`);
+  if (brazil > 0) parts.push(`🏠 ${brazil} no Brasil`);
+  return `${parts.join(' • ')}!`;
 }
 
 const PROVINCE_ORDER = ['NB', 'NS', 'NL', 'PE', 'ON', 'MB', 'SK', 'AB', 'BC', 'QC'];
@@ -143,7 +157,7 @@ export function JobAlertsTab({ onShowToast, onTargetAlertsChange }) {
         if (onShowToast && fresh.length > 0) {
           onShowToast(`🎯 ${fresh.length} vaga(s) nova(s) em empresas-alvo: ${summarizeAlertCompanies(fresh)}`, 'success');
         } else if (onShowToast && (!auto || result.added > 0)) {
-          onShowToast(result.added > 0 ? `🍁 ${result.added} vaga(s) nova(s) no feed!` : 'Feed atualizado: nenhuma vaga nova.', 'success');
+          onShowToast(refreshSummary(result.addedIds, state.postings), 'success');
         }
       } catch (err) {
         await reload();
@@ -412,6 +426,8 @@ export function JobAlertsTab({ onShowToast, onTargetAlertsChange }) {
           </section>
         </div>
       )}
+
+      {view === 'brasil' && <BrazilJobsView classified={classified} onStatusChange={handleStatusChange} refreshing={refreshing} />}
 
       {view === 'targets' && (
         <TargetCompaniesView

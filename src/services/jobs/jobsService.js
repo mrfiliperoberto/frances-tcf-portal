@@ -2,6 +2,8 @@ import { formatDateYYYYMMDD } from '../sm2Algorithm';
 import { getJobProfile, listJobPostings, saveJobProfile, upsertJobPostings } from '../jobsStore';
 
 export const JOBS_ENDPOINT = '/api/jobs';
+/** Remote jobs for working from Brazil ("Brasil" view), a separate response to keep each one small. */
+export const BRAZIL_JOBS_ENDPOINT = '/api/jobs?region=br';
 
 /** True when the last successful fetch was not today (local date) — one automatic fetch a day. */
 export function shouldAutoRefresh(profile, now = new Date()) {
@@ -30,9 +32,10 @@ export function timeAgo(iso, now = new Date()) {
 let inFlight = null;
 
 /**
- * Fetches /api/jobs, merges the postings into IndexedDB and records the fetch time.
- * Returns { added, addedIds, total, errors }. Throws when the endpoint fails. Calls made while
- * a fetch is running share it (the app start and the tab can both ask for one).
+ * Fetches /api/jobs and /api/jobs?region=br in parallel, merges the postings into IndexedDB and
+ * records the fetch time. Returns { added, addedIds, total, errors }. Throws only when both fail
+ * (one failing is recorded in lastFetchError). Calls made while a fetch is running share it (the
+ * app start and the tab can both ask for one).
  */
 export function refreshJobs(options = {}) {
   if (!inFlight) {
@@ -43,27 +46,39 @@ export function refreshJobs(options = {}) {
   return inFlight;
 }
 
+async function fetchPayload(fetchImpl, endpoint) {
+  const res = await fetchImpl(endpoint, { headers: { Accept: 'application/json' } });
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('O servidor de vagas não respondeu (endpoint /api/jobs indisponível).');
+  }
+  const payload = await res.json();
+  if (!res.ok && !(payload?.jobs?.length > 0)) {
+    throw new Error(payload?.message || `HTTP ${res.status}`);
+  }
+  return payload;
+}
+
 async function runRefresh({ fetchImpl = fetch, now = new Date() } = {}) {
-  let payload;
-  try {
-    const res = await fetchImpl(JOBS_ENDPOINT, { headers: { Accept: 'application/json' } });
-    const contentType = res.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
-      throw new Error('O servidor de vagas não respondeu (endpoint /api/jobs indisponível).');
-    }
-    payload = await res.json();
-    if (!res.ok && !(payload?.jobs?.length > 0)) {
-      throw new Error(payload?.message || `HTTP ${res.status}`);
-    }
-  } catch (err) {
+  const [main, brazil] = await Promise.allSettled([fetchPayload(fetchImpl, JOBS_ENDPOINT), fetchPayload(fetchImpl, BRAZIL_JOBS_ENDPOINT)]);
+  if (main.status === 'rejected' && brazil.status === 'rejected') {
+    const err = main.reason instanceof Error ? main.reason : new Error('Falha ao buscar vagas.');
     await saveJobProfile({ lastFetchError: err.message || 'Falha ao buscar vagas.' });
     throw err;
   }
 
-  const jobs = Array.isArray(payload.jobs) ? payload.jobs : [];
+  const payloads = [main, brazil].filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  const jobs = payloads.flatMap((payload) => (Array.isArray(payload.jobs) ? payload.jobs : []));
+  const errors = payloads.flatMap((payload) => (Array.isArray(payload.errors) ? payload.errors : []));
+  const partialError =
+    main.status === 'rejected'
+      ? `Feed principal: ${main.reason?.message || 'falhou'}`
+      : brazil.status === 'rejected'
+        ? `Vagas do Brasil: ${brazil.reason?.message || 'falhou'}`
+        : null;
   const { added, addedIds } = await upsertJobPostings(jobs, { now });
-  await saveJobProfile({ lastFetchAt: now.toISOString(), lastFetchError: null });
-  return { added, addedIds, total: jobs.length, errors: Array.isArray(payload.errors) ? payload.errors : [] };
+  await saveJobProfile({ lastFetchAt: now.toISOString(), lastFetchError: partialError });
+  return { added, addedIds, total: jobs.length, errors: partialError ? [...errors, partialError] : errors };
 }
 
 /** Loads profile + stored postings in one call (used when the tab opens). */

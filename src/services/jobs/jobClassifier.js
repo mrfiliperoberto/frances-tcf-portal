@@ -277,11 +277,15 @@ export function classifyJob(job, profile) {
   return { ...job, track, level, immigration, languages, relocation, sponsorship, score, matched, locationLabel: summarizeLocations(job) };
 }
 
+/** Jobs for working from Brazil (Brazilian boards): shown in the "Brasil" view, not in the feed. */
+export const isBrazilJob = (job) => job?.country === 'BR';
+
 /**
- * Feed visibility: selected tracks only, no mid/senior roles, and no roles the user cannot take
+ * Feed visibility (Brazilian-board jobs never: they have their own view): selected tracks only, no mid/senior roles, and no roles the user cannot take
  * (needs authorization / other country) unless `profile.showNeedsAuthorization`.
  */
 export function isVisibleInFeed(classified, profile) {
+  if (isBrazilJob(classified)) return false;
   if (profile?.tracks?.length && !profile.tracks.includes(classified.track)) return false;
   if (classified.level === 'senior' || classified.level === 'mid') return false;
   if (classified.status === 'dismissed') return false;
