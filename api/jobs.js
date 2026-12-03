@@ -30,6 +30,7 @@ import { fetchTargetJobs, monitoredTargets } from '../server/jobs/targets.js';
 import { fetchQueroHomeJobs } from '../server/jobs/querohome.js';
 import { fetchVagasRemotasJobs } from '../server/jobs/vagasremotas.js';
 import { fetchColunaTechJobs } from '../server/jobs/colunatech.js';
+import { requireSessionIfConfigured, isAuthConfigured } from '../server/auth/session.js';
 import { fetchWeWorkRemotelyJobs, fetchWorkingNomadsJobs, fetchRemoteOkJobs } from '../server/jobs/remoteBoards.js';
 
 export const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
@@ -130,6 +131,7 @@ export default async function handler(req, res) {
 }
 
 async function handleJobsRequest(req, res, options = {}) {
+  if (!requireSessionIfConfigured(req, res)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.statusCode = 405;
     res.setHeader('Allow', 'GET, HEAD');
@@ -141,7 +143,9 @@ async function handleJobsRequest(req, res, options = {}) {
     const ok = payload.jobs.length > 0 || payload.errors.length === 0;
     res.statusCode = ok ? 200 : 502;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', ok ? 'public, max-age=3600, s-maxage=43200, stale-while-revalidate=3600' : 'no-store');
+    // With a password the answer must not sit in the shared CDN cache (anyone could read it there).
+    const cacheable = isAuthConfigured() ? 'private, max-age=3600' : 'public, max-age=3600, s-maxage=43200, stale-while-revalidate=3600';
+    res.setHeader('Cache-Control', ok ? cacheable : 'no-store');
     res.end(req.method === 'HEAD' ? undefined : JSON.stringify(payload));
   } catch (err) {
     res.statusCode = 500;

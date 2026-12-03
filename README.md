@@ -69,17 +69,12 @@ A aplicação funciona como um **Progressive Web App (PWA)** offline-first com p
    ```
 
 2. **Configure a chave da API Gemini (Opcional — possui modo simulado inteligente):**
-   Abra o app, clique em ⚙️ **IA** na barra lateral e cole a **sua chave pessoal** do Google AI Studio.
+   No site publicado, prefira deixar a chave no servidor (`GEMINI_API_KEY`, veja abaixo). Sem ela,
+   abra o app, clique em ⚙️ **Ajustes** na barra lateral e cole a **sua chave pessoal** do Google AI Studio.
 
    > ⚠️ **Não use `VITE_GEMINI_API_KEY` no `.env`.** Variáveis `VITE_*` são embutidas no JavaScript
    > público do `dist/`. A chave pessoal fica no `localStorage` deste navegador, que **não** é um cofre
-   > secreto (extensões ou scripts na mesma origem conseguem lê-la). Use uma chave só sua, com cota
-   > limitada e, se possível, restrita por HTTP referrer no Google Cloud Console.
-
-   **Versão multiusuário (futuro):** o navegador não deve falar direto com o Gemini. A arquitetura
-   recomendada é uma função de servidor (ex.: Vercel Function `/api/gemini`) que guarda a credencial
-   em variável **sem** prefixo `VITE_`, exige autenticação do usuário, aplica limite de requisições
-   por usuário, valida o payload (tamanho do áudio, modelo permitido) e só repassa a chamada.
+   > secreto (extensões ou scripts na mesma origem conseguem lê-la).
 
 3. **Inicie o servidor de desenvolvimento:**
    ```bash
@@ -92,6 +87,40 @@ A aplicação funciona como um **Progressive Web App (PWA)** offline-first com p
    npm run build
    npm run preview
    ```
+
+## 🔐 Acesso pessoal e sincronização (celular + computador)
+
+O app é de uso pessoal: o site publicado pede uma senha, e o progresso fica numa nuvem só sua,
+compartilhada pelo celular e pelo computador.
+
+**Configuração na Vercel (uma vez):**
+
+1. **Storage → Create Database → Upstash (Redis) → plano Free → Connect** ao projeto. A Vercel cria
+   `KV_REST_API_URL` e `KV_REST_API_TOKEN` sozinha.
+2. **Settings → Environment Variables** (ambiente *Production*):
+   - `APP_PASSWORD`: a senha de acesso (longa; trocar a senha desconecta todos os aparelhos);
+   - `GEMINI_API_KEY` (opcional): a chave do Gemini, usada pelo servidor em `/api/gemini`.
+3. **Redeploy** para as variáveis valerem.
+
+**Como funciona:**
+
+- `/api/auth` faz o login e grava um cookie `HttpOnly` assinado, válido por 400 dias. Depois de 10
+  senhas erradas, o endereço fica bloqueado por 15 minutos.
+- Com `APP_PASSWORD` definida, `/api/jobs`, `/__tts`, `/api/sync` e `/api/gemini` exigem login, e as
+  respostas deixam de ficar no cache público da CDN.
+- `/api/sync` guarda uma cópia de cada registro (vale a alteração mais recente) e cada aparelho baixa só
+  o que mudou desde a última vez. A trilha do dia junta as etapas feitas em cada aparelho. As fotos do
+  caderno ficam só no aparelho que as tirou; os cartões, palavras, gravações de voz, escrita, leitura,
+  shadowing e vagas marcadas vão para a nuvem.
+- Sem internet, o app funciona com os dados do aparelho e envia as mudanças quando a conexão volta.
+- O código é público (este repositório); o que a senha protege são os seus dados e as APIs.
+
+**App desktop (`DoZeroAoCanada.exe`):** continua servindo o app em `localhost:5173`. Para usar a mesma
+conta, coloque no `.env` (não versionado) o endereço do site: `PORTAL_REMOTE_URL=https://seu-app.vercel.app`.
+O servidor local repassa login, sincronização e Gemini para o site.
+
+**Testar localmente sem Upstash:** `APP_PASSWORD=teste PORTAL_MEMORY_STORE=1 npm run dev` (os dados da
+"nuvem" ficam em memória e somem ao reiniciar).
 
 ---
 

@@ -73,11 +73,35 @@ function jobsApiPlugin() {
   };
 }
 
+// Login, sincronização e Gemini no `vite dev`, com os mesmos handlers das funções da Vercel.
+// Variáveis lidas do .env.local (nunca vão para o bundle: não têm prefixo VITE_).
+// Para testar sem Upstash: PORTAL_MEMORY_STORE=1 (dados em memória, somem ao reiniciar).
+const PRIVATE_API_ENV = ['APP_PASSWORD', 'GEMINI_API_KEY', 'KV_REST_API_URL', 'KV_REST_API_TOKEN', 'PORTAL_MEMORY_STORE'];
+function privateApiPlugin() {
+  return {
+    name: 'private-api',
+    configureServer(server) {
+      const env = loadEnv(server.config.mode, process.cwd(), '');
+      PRIVATE_API_ENV.forEach((name) => {
+        if (env[name] && !process.env[name]) process.env[name] = env[name];
+      });
+      ['auth', 'sync', 'gemini'].forEach((name) => {
+        server.middlewares.use(`/api/${name}`, async (req, res) => {
+          const { default: handler } = await import(`./api/${name}.js`);
+          req.url = req.originalUrl || req.url;
+          await handler(req, res);
+        });
+      });
+    }
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
     googleTtsProxyPlugin(),
     jobsApiPlugin(),
+    privateApiPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',

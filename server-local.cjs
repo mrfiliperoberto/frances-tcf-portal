@@ -3,23 +3,33 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const { parseAllowedTtsUrl } = require('./tts-proxy-guard.cjs');
+const { parseRemoteBase, handleRemoteProxy } = require('./remote-proxy.cjs');
+
+/** Sobe quando o servidor ganha rotas novas: um servidor antigo ainda rodando é substituído. */
+const SERVER_VERSION = 2;
 
 /**
- * Carrega SERPAPI_KEY (opcional, Google Jobs no Alerta de Vagas) de .env.local / .env, sem
- * imprimir nada. Só essa variável é lida; o arquivo nunca é servido (não está em dist/).
+ * Carrega de .env.local / .env, sem imprimir nada, só estas variáveis:
+ * - SERPAPI_KEY (opcional, Google Jobs no Alerta de Vagas);
+ * - PORTAL_REMOTE_URL (endereço do site na Vercel: login, sincronização e Gemini passam por ele).
+ * O arquivo nunca é servido (não está em dist/).
  */
+const SERVER_ENV_NAMES = ['SERPAPI_KEY', 'PORTAL_REMOTE_URL'];
 function loadServerEnv() {
   for (const file of ['.env.local', '.env']) {
     try {
       const text = fs.readFileSync(path.join(__dirname, file), 'utf-8');
-      const match = text.match(/^\s*SERPAPI_KEY\s*=\s*["']?([^"'\r\n]+)["']?\s*$/m);
-      if (match && !process.env.SERPAPI_KEY) process.env.SERPAPI_KEY = match[1].trim();
+      SERVER_ENV_NAMES.forEach((name) => {
+        const match = text.match(new RegExp(`^\\s*${name}\\s*=\\s*["']?([^"'\\r\\n]+)["']?\\s*$`, 'm'));
+        if (match && !process.env[name]) process.env[name] = match[1].trim();
+      });
     } catch {
       // arquivo ausente: tudo bem
     }
   }
 }
 loadServerEnv();
+const REMOTE_BASE = parseRemoteBase(process.env.PORTAL_REMOTE_URL);
 
 const PORT = Number(process.env.PORT || 5173);
 const DIST_DIR = path.join(__dirname, 'dist');
@@ -50,9 +60,12 @@ const server = http.createServer((req, res) => {
 
     if (pathname === '/__health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ status: 'ok', pid: process.pid }));
+      res.end(JSON.stringify({ status: 'ok', pid: process.pid, version: SERVER_VERSION }));
       return;
     }
+
+    // Login, sincronização e Gemini: encaminhados ao site na Vercel (mesma conta do celular)
+    if (handleRemoteProxy(req, res, pathname, REMOTE_BASE)) return;
 
     // Alerta de Vagas: mesmo handler da função do Vercel (api/jobs.js, módulo ES)
     if (pathname === '/api/jobs') {
@@ -179,14 +192,18 @@ server.on('error', (err) => {
       killOldPidAndRetry();
       return;
     }
-    // Verifica se o servidor ativo já possui o endpoint /__tts atualizado (deve retornar 400 sem parâmetro url)
-    const probe = http.get(`http://127.0.0.1:${PORT}/__tts`, (res) => {
-      res.resume();
-      if (res.statusCode !== 400) {
-        killOldPidAndRetry();
-      } else {
-        process.exit(0);
-      }
+    // Mantém o servidor que já está rodando só se for desta mesma versão; senão, substitui
+    const probe = http.get(`http://127.0.0.1:${PORT}/__health`, (res) => {
+      let raw = '';
+      res.on('data', (chunk) => (raw += chunk));
+      res.on('end', () => {
+        let version = 0;
+        try {
+          version = Number(JSON.parse(raw).version) || 0;
+        } catch (_) {}
+        if (version !== SERVER_VERSION) killOldPidAndRetry();
+        else process.exit(0);
+      });
     });
     probe.on('error', () => {
       killOldPidAndRetry();

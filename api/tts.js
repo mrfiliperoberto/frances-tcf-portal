@@ -9,6 +9,7 @@
  * translate_tts), plus limits suited to a public endpoint: GET only, French only, short text.
  */
 import ttsProxyGuard from '../tts-proxy-guard.cjs';
+import { requireSessionIfConfigured, isAuthConfigured } from '../server/auth/session.js';
 
 const { parseAllowedTtsUrl } = ttsProxyGuard;
 
@@ -49,6 +50,8 @@ export default async function handler(req, res) {
     return;
   }
 
+  if (!requireSessionIfConfigured(req, res)) return;
+
   const upstream = validateTtsRequest(req.url);
   if (!upstream) {
     sendText(res, 400, 'Invalid TTS URL');
@@ -70,7 +73,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Length', String(audio.length));
     // Same text → same audio: let the browser and Vercel's CDN reuse it.
-    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=2592000');
+    res.setHeader('Cache-Control', isAuthConfigured() ? 'private, max-age=86400' : 'public, max-age=86400, s-maxage=2592000');
     res.end(req.method === 'HEAD' ? undefined : audio);
   } catch {
     sendText(res, 502, 'Proxy network error');
