@@ -1,6 +1,7 @@
 {
   "functions": {
-    "api/jobs.js": { "maxDuration": 60 }
+    "api/jobs.js": { "maxDuration": 60 },
+    "api/gemini.js": { "maxDuration": 300 }
   },
   "rewrites": [
     { "source": "/__tts", "destination": "/api/tts" },

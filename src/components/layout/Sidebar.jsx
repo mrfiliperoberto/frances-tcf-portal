@@ -232,10 +232,11 @@ export function Sidebar({
           type="button"
           onClick={() => setIsSettingsOpen(true)}
           className="relative flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300 dark:border-slate-800 text-xs font-semibold transition-colors cursor-pointer"
-          title="Configurações da IA Gemini"
+          title="Configurações: conta, sincronização e IA"
+          aria-label="Configurações"
         >
           <Settings className="w-3.5 h-3.5 text-gray-600 dark:text-slate-400" />
-          <span>IA</span>
+          <span>Ajustes</span>
           <span
             className={`w-2 h-2 rounded-full ${
               isKeyConfigured ? 'bg-emerald-500' : 'bg-amber-500'

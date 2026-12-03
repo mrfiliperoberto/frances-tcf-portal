@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import Sidebar from './components/layout/Sidebar';
 import DailyDashboard from './features/dashboard/DailyDashboard';
@@ -109,6 +109,29 @@ export function App() {
       setToast(prev => ({ ...prev, isVisible: false }));
     }, 3200);
   }, []);
+
+  // Sincronização: dados que chegaram de outro aparelho. Logo após abrir o app, recarrega a aba
+  // aberta; depois, só avisa (para não apagar o que você está digitando) e as abas leem ao reabrir.
+  const appStartedAt = useRef(Date.now());
+  const [syncVersion, setSyncVersion] = useState(0);
+  useEffect(() => {
+    const onSyncApplied = (event) => {
+      const tables = event.detail?.tables || [];
+      setupIndexedDb();
+      if (tables.includes('_local')) {
+        setState((prev) => ({
+          ...storageService.loadState(),
+          flashcards: prev.flashcards,
+          pendingReviews: prev.pendingReviews,
+          tcfHistory: prev.tcfHistory
+        }));
+      }
+      if (Date.now() - appStartedAt.current < 20000) setSyncVersion((v) => v + 1);
+      else showToast('☁️ Progresso atualizado com o outro aparelho.', 'info');
+    };
+    window.addEventListener('portal-sync-applied', onSyncApplied);
+    return () => window.removeEventListener('portal-sync-applied', onSyncApplied);
+  }, [setupIndexedDb, showToast]);
 
   // Alerta das empresas-alvo: confere as vagas uma vez por dia ao abrir o app e mostra o total no menu
   const [targetAlertCount, setTargetAlertCount] = useState(0);
@@ -319,7 +342,7 @@ export function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-16 md:pt-6 pb-24 md:pb-12 overflow-x-hidden">
         <DatabaseRecoveryBanner status={databaseStatus} onRetry={handleRetryDatabase} />
 
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" key={syncVersion}>
           {activeTab === 'dashboard' && (
             <div key="dashboard" id="tab-dashboard" className="tab-stagger">
               <DailyDashboard

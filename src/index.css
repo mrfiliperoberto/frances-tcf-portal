@@ -215,3 +215,10 @@ a:focus-visible,
     transform: none !important;
   }
 }
+
+@layer components {
+  /* Botões compactos do painel de sincronização (Configurações) */
+  .settings-chip {
+    @apply px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50;
+  }
+}

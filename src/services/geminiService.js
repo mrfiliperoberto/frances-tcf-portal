@@ -11,6 +11,8 @@
  *   bundle público em `dist/`. Uma credencial privada de servidor NUNCA deve ir para o cliente;
  *   numa versão multiusuário as chamadas devem passar por um backend/proxy (ver README).
  * - A chave é enviada no header `x-goog-api-key`, e não na URL (evita vazamento em logs/histórico).
+ * - Com o app protegido por senha (api/auth.js), a chave pode ficar no servidor (GEMINI_API_KEY na
+ *   Vercel): sem chave pessoal no navegador, as chamadas vão para /api/gemini, que exige login.
  */
 
 /**
@@ -36,6 +38,7 @@ import {
   salvageTranscriptSegments,
   normalizeNotebookCheck
 } from './geminiValidation';
+import { serverGeminiAvailable } from './sync/authClient';
 
 export { GeminiResponseError };
 
@@ -47,12 +50,12 @@ export const GEMINI_CANDIDATE_MODELS = [
 
 export const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const USER_KEY_STORAGE = 'user_gemini_api_key';
+/** Marcador (não é chave): as chamadas vão para /api/gemini, que usa a chave guardada no servidor. */
+export const SERVER_GEMINI_KEY = '__server__';
+export const GEMINI_PROXY_ENDPOINT = '/api/gemini';
 
-/**
- * Lê a chave PESSOAL do Gemini configurada pelo usuário neste navegador.
- * Não existe mais fallback para variáveis de ambiente.
- */
-export function getGeminiApiKey() {
+/** Chave PESSOAL colada neste navegador (Configurações), ou '' se não houver. */
+export function getUserGeminiApiKey() {
   if (typeof window === 'undefined') return '';
   try {
     const userKey = localStorage.getItem(USER_KEY_STORAGE);
@@ -60,6 +63,16 @@ export function getGeminiApiKey() {
   } catch {
     return '';
   }
+}
+
+/**
+ * Chave usada nas chamadas: a pessoal deste navegador, se houver; senão o marcador da chave do
+ * servidor, quando o aparelho está conectado e o servidor tem GEMINI_API_KEY; senão ''.
+ */
+export function getGeminiApiKey() {
+  const userKey = getUserGeminiApiKey();
+  if (userKey) return userKey;
+  return serverGeminiAvailable() ? SERVER_GEMINI_KEY : '';
 }
 
 /**
@@ -106,14 +119,22 @@ function redactKey(text, apiKey) {
  * Retorna `{ ok, status, data?, errorMessage? }` sem lançar em erros HTTP.
  */
 export async function requestGeminiModel(model, payload, apiKey) {
-  const res = await fetch(`${GEMINI_API_BASE}/${model}:generateContent`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey
-    },
-    body: JSON.stringify(payload)
-  });
+  const viaServer = apiKey === SERVER_GEMINI_KEY;
+  const res = viaServer
+    ? await fetch(GEMINI_PROXY_ENDPOINT, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, payload })
+      })
+    : await fetch(`${GEMINI_API_BASE}/${model}:generateContent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify(payload)
+      });
 
   if (res.ok) {
     return { ok: true, status: res.status, data: await res.json() };

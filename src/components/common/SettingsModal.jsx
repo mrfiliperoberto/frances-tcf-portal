@@ -3,12 +3,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Settings, Key, CheckCircle2, AlertCircle, Eye, EyeOff, ExternalLink, X, Sparkles, Trash2, Download } from 'lucide-react';
 import {
   getGeminiApiKey,
+  getUserGeminiApiKey,
   setGeminiApiKey,
   requestGeminiModel,
   GEMINI_CANDIDATE_MODELS
 } from '../../services/geminiService';
 import { downloadDatabaseAsJson } from '../../services/dbBackup';
 import { DB_NAME } from '../../services/db';
+import { serverGeminiAvailable } from '../../services/sync/authClient';
+import { SyncSettingsPanel } from './SyncSettingsPanel';
 
 export function SettingsModal({ isOpen, onClose, onShowToast }) {
   const [apiKey, setApiKey] = useState('');
@@ -18,7 +21,7 @@ export function SettingsModal({ isOpen, onClose, onShowToast }) {
 
   useEffect(() => {
     if (isOpen) {
-      setApiKey(getGeminiApiKey());
+      setApiKey(getUserGeminiApiKey());
       setTestResult(null);
     }
   }, [isOpen]);
@@ -118,7 +121,8 @@ export function SettingsModal({ isOpen, onClose, onShowToast }) {
     }
   };
 
-  const isConfigured = Boolean(apiKey.trim());
+  const serverKey = serverGeminiAvailable();
+  const isConfigured = Boolean(apiKey.trim()) || serverKey;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -126,7 +130,7 @@ export function SettingsModal({ isOpen, onClose, onShowToast }) {
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        className="relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 overflow-hidden"
+        className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6"
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
@@ -136,13 +140,13 @@ export function SettingsModal({ isOpen, onClose, onShowToast }) {
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                Configurações da IA
+                Configurações
                 <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/20">
                   Gemini Flash
                 </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Gerencie sua chave para avaliação fonética e tutoria multimodal
+                Sua conta, a sincronização e a chave da IA
               </p>
             </div>
           </div>
@@ -152,6 +156,10 @@ export function SettingsModal({ isOpen, onClose, onShowToast }) {
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        <div className="mt-4">
+          <SyncSettingsPanel onShowToast={onShowToast} />
         </div>
 
         {/* Status Banner */}
@@ -171,7 +179,11 @@ export function SettingsModal({ isOpen, onClose, onShowToast }) {
                 {isConfigured ? 'IA Multimodal Pronta e Conectada' : 'Modo Simulado / Fallback Ativo'}
               </span>
               {isConfigured ? (
-                <>Sua chave pessoal do Gemini está configurada neste navegador. As gravações de áudio serão analisadas com fonética real pelo Google AI.</>
+                apiKey.trim() ? (
+                  <>Sua chave pessoal do Gemini está configurada neste navegador. As gravações de áudio serão analisadas com fonética real pelo Google AI.</>
+                ) : (
+                  <>A chave do Gemini está guardada no servidor e vale para todos os seus aparelhos. Não precisa colar nada aqui.</>
+                )
               ) : (
                 <>Nenhuma chave foi inserida. O portal funciona normalmente no modo simulado com feedbacks fonéticos estruturados e tutoria da Prof. Camille.</>
               )}
@@ -218,7 +230,11 @@ export function SettingsModal({ isOpen, onClose, onShowToast }) {
               </div>
             </div>
             <p className="text-[11px] text-slate-400 mt-1 flex items-center justify-between">
-              <span>Chave pessoal salva só neste navegador (localStorage, não é cofre secreto). Use uma chave sua, com cota limitada.</span>
+              <span>
+                {serverKey
+                  ? 'Opcional: uma chave colada aqui vale só neste navegador e tem prioridade sobre a do servidor.'
+                  : 'Chave pessoal salva só neste navegador (localStorage, não é cofre secreto). Use uma chave sua, com cota limitada.'}
+              </span>
               <a
                 href="https://aistudio.google.com/app/apikey"
                 target="_blank"

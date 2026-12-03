@@ -13,6 +13,7 @@ import {
   generateReviewDates15_30_45
 } from './sm2Algorithm';
 import { createSnapshot, getRawDatabaseVersion, nativeToDexieVersion } from './dbBackup';
+import { installSyncTracking, withSyncSuppressed } from './sync/syncTracker';
 
 export const db = new Dexie('ZeroAoCanadaDB');
 
@@ -251,6 +252,9 @@ export const WRITING_DB_VERSION = 16;
 db.version(WRITING_DB_VERSION).stores({
   writingEntries: 'day, completedAt, updatedAt'
 });
+
+// Sincronização entre aparelhos: marca as alterações de progresso (services/sync/syncTracker.js)
+installSyncTracking(db);
 
 /**
  * Estado observável da abertura do banco, para a UI de recuperação.
@@ -522,6 +526,11 @@ export function normalizeSeedWord(seedItem, existingRecord = null) {
  * realiza um `bulkPut` iterando sobre `DAILY_DICTIONARY_SEED` com `isMastered: false` e `reviewDates: []`.
  */
 export async function syncDailyDictionarySeed() {
+  // só acrescenta palavras novas da seed: não é progresso, não sincroniza
+  return withSyncSuppressed(syncDailyDictionarySeedNow);
+}
+
+async function syncDailyDictionarySeedNow() {
   try {
     await ensureDbOpen();
     const combinedSeed = [...DAILY_DICTIONARY_SEED, ...PRONUNCIATION_DICT];
@@ -594,6 +603,11 @@ export async function syncDailyDictionarySeed() {
  * Inicializa e popula o banco IndexedDB caso esteja vazio.
  */
 export async function initDatabase() {
+  // As seeds são iguais em todo aparelho: não entram na sincronização
+  return withSyncSuppressed(initDatabaseSeeds);
+}
+
+async function initDatabaseSeeds() {
   try {
     await ensureDbOpen();
 
@@ -1160,7 +1174,7 @@ export async function getAllGuidedReadingChapters() {
     await ensureDbOpen();
     const count = await db.guidedReading.count();
     if (count === 0) {
-      await db.guidedReading.bulkPut(LITTLE_PRINCE_SEED);
+      await withSyncSuppressed(() => db.guidedReading.bulkPut(LITTLE_PRINCE_SEED));
     }
     return await db.guidedReading.toArray();
   } catch {

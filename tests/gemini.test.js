@@ -136,3 +136,31 @@ describe('Validação defensiva', () => {
     expect(() => normalizeCamilleAudio({ transcription: 'oi' })).toThrow(GeminiResponseError);
   });
 });
+
+describe('Gemini key kept on the server', () => {
+  it('uses /api/gemini when signed in and the server has the key, and the personal key first', async () => {
+    localStorage.setItem('portal_server_features', JSON.stringify({ authenticated: true, features: { gemini: true, sync: true } }));
+    const svc = await import('../src/services/geminiService.js');
+    expect(svc.getGeminiApiKey()).toBe(svc.SERVER_GEMINI_KEY);
+    expect(svc.getUserGeminiApiKey()).toBe('');
+
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await svc.requestGeminiModel('gemini-3.8-flash', { contents: [] }, svc.getGeminiApiKey());
+    expect(result.ok).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/gemini');
+    expect(JSON.parse(init.body)).toEqual({ model: 'gemini-3.8-flash', payload: { contents: [] } });
+    expect(init.headers['x-goog-api-key']).toBeUndefined();
+
+    svc.setGeminiApiKey('AIzaSyPERSONAL_KEY_123456789012345');
+    expect(svc.getGeminiApiKey()).toBe('AIzaSyPERSONAL_KEY_123456789012345');
+    vi.unstubAllGlobals();
+  });
+
+  it('has no key when signed out', async () => {
+    localStorage.setItem('portal_server_features', JSON.stringify({ authenticated: false, features: { gemini: true } }));
+    const svc = await import('../src/services/geminiService.js');
+    expect(svc.getGeminiApiKey()).toBe('');
+  });
+});
